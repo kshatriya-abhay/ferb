@@ -16,6 +16,9 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 fail() { echo "emu: $*" >&2; exit 1; }
 
 SDK=${ANDROID_HOME:-$HOME/Android/Sdk}; SDK=${SDK/#\~/$HOME}
+# Expanded for the SDK's own tools too (a literal "~/…" in ANDROID_HOME puts their files elsewhere),
+# and the AVDs in one known place.
+export ANDROID_HOME=$SDK ANDROID_AVD_HOME=$HOME/.android/avd
 IMAGE="system-images;android-36;google_apis;x86_64"
 AVD=ferb-test
 PORT=5554
@@ -39,22 +42,28 @@ case "${1:-}" in
     if pgrep -a llama-server | grep -v -- --models-preset | grep -q .; then
       fail "The model server has a model loaded; the emulator would push the laptop into swap. mise run server:unload in ../ferb-link, then start it."
     fi
+    mkdir -p "$LOG_DIR" "$ANDROID_AVD_HOME"
     if ! "$SDK/emulator/emulator" -list-avds | grep -qx "$AVD"; then
-      echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" -s create avd -n "$AVD" -k "$IMAGE" -d pixel_7 >/dev/null
+      echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" -s create avd -n "$AVD" -k "$IMAGE" -d pixel_7 >"$LOG_DIR/avdmanager.log" 2>&1 ||
+        fail "Couldn't create the AVD: $(grep -i error "$LOG_DIR/avdmanager.log" | tail -2 | tr '\n' ' ')"
+      "$SDK/emulator/emulator" -list-avds | grep -qx "$AVD" || fail "avdmanager made no AVD $AVD in $ANDROID_AVD_HOME ($LOG_DIR/avdmanager.log)"
     fi
-    mkdir -p "$LOG_DIR"
     mkdir -p "$ROOT/build/bench"
     exec 9>>"$ROOT/build/bench/.lock"
     flock -n -s 9 || fail "The bench is running; start the emulator after it finishes."
     # Detached, so it outlives this task; it keeps fd 9 (the bench lock) until it exits.
     setsid nohup "$SDK/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio -no-boot-anim \
       -no-snapshot-save -gpu swiftshader_indirect -memory 2048 >"$LOG_DIR/emulator.log" 2>&1 < /dev/null &
+    EMU=$!
     exec 9>&-
-    adb -s "$SERIAL" wait-for-device
+    died() { fail "The emulator exited: $(grep -E "ERROR|FATAL|PANIC" "$LOG_DIR/emulator.log" | tail -3 | tr '\n' ' ')(log: $LOG_DIR/emulator.log)"; }
+    # Booted when sys.boot_completed is 1; given up after 6 minutes, or as soon as the emulator exits.
     for _ in $(seq 180); do
-      [ "$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+      kill -0 "$EMU" 2>/dev/null || died
+      [ "$(timeout 5 adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
       sleep 2
     done
+    kill -0 "$EMU" 2>/dev/null || died
     running && [ "$(adb -s "$SERIAL" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] ||
       fail "It didn't boot in 6 minutes: $LOG_DIR/emulator.log"
     # Ready for taps: awake, unlocked, no animations.
