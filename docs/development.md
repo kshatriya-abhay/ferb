@@ -13,6 +13,8 @@ mise run run            # install and launch on the connected phone
 mise run send-over-tailscale my-phone   # or send the APK with Taildrop
 mise run tool-check     # the tools against the real model, on the desktop (tuning only)
 mise run bench          # other models on the same requests (tuning only)
+mise run emu:start      # the test emulator (shared with Ferb Link), for when the phone isn't on adb; emu:stop
+mise run rc:check       # a release candidate on the emulator, then rc:check phone after the phone checklist
 ```
 
 Gradle runs with `--no-daemon` and compiles Kotlin in-process, so no daemon stays behind (a model server on the same computer, such as Ferb Link's, keeps its memory). Don't run `./gradlew --stop`: it stops every Gradle build on the computer.
@@ -48,6 +50,27 @@ Signing settings, from the environment or asked for (the password without echo):
 `mise run release:publish` (`scripts/publish.sh`) runs only at a terminal, from a clean tree that matches `origin/main`. It checks the APK's certificate and checksum, and refuses a version that's already released. It asks for the version to be typed before `gh release create`. Raise `versionName` (and `versionCode`) in `app/build.gradle.kts` for each release.
 
 Before publishing, run the smoke test below on a phone: the release build is shrunk by R8, which debug builds aren't.
+
+### Release candidates
+
+The APK `mise run release` made is the release candidate: the exact file that gets published. `release:publish` refuses it unless `dist/ferb-<version>.rc` says it passed (`scripts/rc-verify.sh`, tested by `RcVerifyTest`): a record for that APK's SHA-256, file, version and build commit (`dist/ferb-<version>.commit`), with `upgrade`, `fresh`, `cross` and `phone` all `pass`. Ferb Link's releases use the same record and rules. Ferb Link 0.2 shipped a crash on upgrade from 0.1 because its checks only ever ran on fresh installs; this is the check that would have caught it.
+
+1. `mise run rc:check` (`scripts/rc-check.sh`), on the test emulator only: `emulator-5554`, AVD `ferb-test`, Android 36 x86_64 with ARM translation for Ferb's arm64 libraries (`scripts/emu.sh`, shared with Ferb Link; it refuses a serial that isn't an emulator). It downloads the last published Ferb and Ferb Link from GitHub, checked against their `.sha256` and `release-cert.sha256`, and runs:
+   - **upgrade:** the last Ferb, through setup, given a notes folder, Notes and Reminders turned on, a list and a reminder made by requests; then the candidate installed over it (`install -r`). The data must still be there, and every exported activity and screen must open from a cold start with that data in place.
+   - **fresh:** the candidate alone, through setup, the same data, the same screens.
+   - **cross:** the last Ferb Link beside the candidate. Ferb's Ferb Link page must get an answer, and Ferb Link must log Ferb's call.
+   Every run needs an empty crash buffer for both apps. It writes the record with `phone=pending`. Requests take 10–30 s under the ARM translation; the whole check takes about 15 minutes.
+2. On the phone, the checklist below, by hand.
+3. `mise run rc:check phone`, at a terminal: it shows the APK's SHA-256, and records your "pass" or "fail …" in the record.
+
+**Release candidate on the phone.** With the published Ferb installed and in use (its data, Ferb Link paired):
+1. `adb install -r dist/ferb-<version>.apk` over it: no uninstall, so the data stays.
+2. Open Ferb: the chat, with no crash. Settings → Ferb Link says Connected (with the computer on).
+3. Notes: your lists and notes are there. Reminders: your reminders are there.
+4. Type "turn on the flashlight": the torch comes on. Turn it off.
+5. Hold the power button and say "set a timer for one minute": the sheet listens and the timer starts. Cancel it.
+6. Force-stop Ferb in its app info and open it again: no crash.
+7. `adb logcat -d -b crash` shows nothing from `dev.abhay.assistant`.
 
 ## Testing
 

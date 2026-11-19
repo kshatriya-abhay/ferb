@@ -198,6 +198,11 @@ run = "scripts/emu.sh start"
 description = "Stop the test emulator, unless an rc:check is using it"
 run = "scripts/emu.sh stop"
 
+[tasks."rc:check"]
+description = "Check the release candidate (dist/ferb-<version>.apk) on the test emulator: upgrade, fresh, cross; rc:check phone records the phone checklist"
+usage = 'arg "[phone]" help="phone: record your answer to the phone checklist in docs/development.md"'
+run = 'scripts/rc-check.sh {{arg(name="phone", default="")}}'
+
 [tasks."release:publish"]
 description = "Publish dist/ferb-<version>.apk as a GitHub release (the maintainer only, at a terminal)"
 run = "scripts/publish.sh"
