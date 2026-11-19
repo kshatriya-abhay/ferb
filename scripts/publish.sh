@@ -3,7 +3,8 @@
 # maintainer only, after mise run release. Refuses an APK whose certificate isn't the release one,
 # or that wasn't built from HEAD (release.sh's .commit); the release's tag is put on that commit.
 # The notes are CHANGELOG.md's "## <version>" section (scripts/changelog-section.sh), with the APK's
-# SHA-256 and the signing certificate's; no section, no release.
+# SHA-256 and the signing certificate's; no section, no release. And it refuses an APK without a
+# passing release-candidate record (scripts/rc-verify.sh; mise run rc:check writes it).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -t 0 ] || { echo "Publishing needs a person at a terminal."; exit 1; }
@@ -20,6 +21,7 @@ TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
 CERT=$("$TOOLS/apksigner" verify --print-certs "$APK" | sed -n 's/.*[Ss]igner.*certificate SHA-256 digest: //p' | head -1)
 [ "$CERT" = "$(tr -d ' \n' < release-cert.sha256)" ] || { echo "FAIL: $APK isn't signed with the release certificate"; exit 1; }
 (cd dist && sha256sum -c --quiet "$(basename "$APK").sha256")
+scripts/rc-verify.sh "dist/ferb-$VERSION.rc" "$APK" "$VERSION"
 if gh release view "v$VERSION" >/dev/null 2>&1; then echo "Release v$VERSION exists already: bump versionName"; exit 1; fi
 SECTION=$(scripts/changelog-section.sh "$VERSION")
 NOTES=$(printf '%s\n\n---\n\nAPK SHA-256: `%s`\nSigned with the release certificate, SHA-256: `%s`\n' "$SECTION" "$(cut -d' ' -f1 "$APK.sha256")" "$CERT")
