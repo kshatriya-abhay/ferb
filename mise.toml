@@ -189,6 +189,14 @@ scripts/check-release.sh app/build/outputs/apk/smoke/app-smoke.apk
 echo "Built app/build/outputs/apk/smoke/app-smoke.apk"
 """
 
+[tasks."emu:start"]
+description = "Boot the test emulator headless (AVD ferb-test, emulator-5554, shared with Ferb Link), for when the phone isn't on adb"
+run = "scripts/emu.sh start"
+
+[tasks."emu:stop"]
+description = "Stop the test emulator, unless an rc:check is using it"
+run = "scripts/emu.sh stop"
+
 [tasks."release:publish"]
 description = "Publish dist/ferb-<version>.apk as a GitHub release (the maintainer only, at a terminal)"
 run = "scripts/publish.sh"

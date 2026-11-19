@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# The test emulator, for when the phone isn't on adb and for rc:check (`mise run emu:start`,
+# `mise run emu:stop`). Ferb Link's release/emu.sh is the same, with the same AVD, port and locks, so
+# both repos share one emulator. Always address it as `adb -s emulator-5554`, never without -s, so
+# the phone and the emulator never mix.
+#   emu.sh start   boots it headless (creating the AVD on first use), waits until it has booted,
+#                  and prints its serial; with one already running, only prints the serial
+#   emu.sh stop    stops it, unless an rc:check is using it
+#   emu.sh serial  prints the serial if it's running (exit 1 if not)
+# Models run one at a time, and RAM is tight: the emulator holds the bench lock (build/bench/.lock),
+# shared, for its whole life, as Ferb Link's model server does, so the bench refuses while it runs and it
+# refuses while the bench runs; and it won't start while the model server has a model loaded
+# (mise run server:unload in ../ferb-link frees it).
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+fail() { echo "emu: $*" >&2; exit 1; }
+
+SDK=${ANDROID_HOME:-$HOME/Android/Sdk}; SDK=${SDK/#\~/$HOME}
+IMAGE="system-images;android-36;google_apis;x86_64"
+AVD=ferb-test
+PORT=5554
+SERIAL=emulator-$PORT
+LOG_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/ferb-emulator
+RC_LOCK=/tmp/ferb-rc-emulator.lock
+
+running() {
+  adb -s "$SERIAL" get-state >/dev/null 2>&1 &&
+    adb -s "$SERIAL" shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' | grep -qx 1
+}
+
+case "${1:-}" in
+  serial)
+    running && echo "$SERIAL" ;;
+  start)
+    if running; then echo "$SERIAL"; exit 0; fi
+    [ -x "$SDK/emulator/emulator" ] && [ -d "$SDK/${IMAGE//;//}" ] ||
+      fail "No emulator or system image: $SDK/cmdline-tools/latest/bin/sdkmanager --install emulator \"$IMAGE\""
+    # A llama-server without --models-preset is the router's model process: a model is loaded.
+    if pgrep -a llama-server | grep -v -- --models-preset | grep -q .; then
+      fail "The model server has a model loaded; the emulator would push the laptop into swap. mise run server:unload in ../ferb-link, then start it."
+    fi
+    if ! "$SDK/emulator/emulator" -list-avds | grep -qx "$AVD"; then
+      echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" -s create avd -n "$AVD" -k "$IMAGE" -d pixel_7 >/dev/null
+    fi
+    mkdir -p "$LOG_DIR"
+    mkdir -p "$ROOT/build/bench"
+    exec 9>>"$ROOT/build/bench/.lock"
+    flock -n -s 9 || fail "The bench is running; start the emulator after it finishes."
+    # Detached, so it outlives this task; it keeps fd 9 (the bench lock) until it exits.
+    setsid nohup "$SDK/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio -no-boot-anim \
+      -no-snapshot-save -gpu swiftshader_indirect -memory 2048 >"$LOG_DIR/emulator.log" 2>&1 < /dev/null &
+    exec 9>&-
+    adb -s "$SERIAL" wait-for-device
+    for _ in $(seq 180); do
+      [ "$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+      sleep 2
+    done
+    running && [ "$(adb -s "$SERIAL" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] ||
+      fail "It didn't boot in 6 minutes: $LOG_DIR/emulator.log"
+    # Ready for taps: awake, unlocked, no animations.
+    adb -s "$SERIAL" shell input keyevent KEYCODE_WAKEUP
+    adb -s "$SERIAL" shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+      adb -s "$SERIAL" shell settings put global "$s" 0
+    done
+    echo "$SERIAL" ;;
+  stop)
+    running || { echo "Not running."; exit 0; }
+    exec 8>>"$RC_LOCK"
+    flock -n 8 || fail "An rc:check is using it; it stops it when it's done."
+    adb -s "$SERIAL" emu kill >/dev/null
+    for _ in $(seq 30); do running || { echo "Stopped."; exit 0; }; sleep 1; done
+    fail "It didn't stop in 30 s" ;;
+  *) echo "usage: emu.sh start|stop|serial" >&2; exit 2 ;;
+esac
