@@ -51,9 +51,10 @@ case "${1:-}" in
     mkdir -p "$ROOT/build/bench"
     exec 9>>"$ROOT/build/bench/.lock"
     flock -n -s 9 || fail "The bench is running; start the emulator after it finishes."
-    # Detached, so it outlives this task; it keeps fd 9 (the bench lock) until it exits.
+    # Detached, so it outlives this task; it keeps fd 9 (the bench lock) until it exits, but not fd 8
+    # (rc:check's lock, when rc:check starts it), or emu.sh stop would think an rc:check still runs.
     setsid nohup "$SDK/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio -no-boot-anim \
-      -no-snapshot-save -gpu swiftshader_indirect -memory 2048 >"$LOG_DIR/emulator.log" 2>&1 < /dev/null &
+      -no-snapshot-save -gpu swiftshader_indirect -memory 2048 >"$LOG_DIR/emulator.log" 2>&1 < /dev/null 8>&- &
     EMU=$!
     exec 9>&-
     died() { fail "The emulator exited: $(grep -E "ERROR|FATAL|PANIC" "$LOG_DIR/emulator.log" | tail -3 | tr '\n' ' ')(log: $LOG_DIR/emulator.log)"; }
