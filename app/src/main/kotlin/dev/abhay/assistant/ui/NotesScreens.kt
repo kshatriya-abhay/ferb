@@ -3,6 +3,8 @@
 package dev.abhay.assistant.ui
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -150,8 +152,7 @@ fun NotesScreen(viewModel: AssistantViewModel, onOpen: (NoteRef) -> Unit, onBack
                 enter = scaleIn(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
                 exit = scaleOut(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec())) {
                 val atTop by remember { derivedStateOf { reminderList.firstVisibleItemIndex == 0 && reminderList.firstVisibleItemScrollOffset == 0 } }
-                ExtendedFloatingActionButton(onClick = onNewReminder, expanded = atTop,
-                    icon = { Icon(painterResource(R.drawable.ic_alarm_add), contentDescription = null) }, text = { Text(stringResource(R.string.newreminder_new_reminder)) })
+                NewReminderButton(expanded = atTop, onClick = onNewReminder)
             }
         },
         topBar = {
@@ -177,6 +178,18 @@ fun NotesScreen(viewModel: AssistantViewModel, onOpen: (NoteRef) -> Unit, onBack
 }
 
 enum class NotesTab(@androidx.annotation.StringRes val title: Int) { Notes(R.string.notes_notes), Reminders(R.string.notes_reminders) }
+
+/**
+ * The Reminders tab's "New reminder" button, its label shrunk away once the list scrolls. Named on
+ * the button itself: the extended FAB's label is drawn but left out of Android's accessibility tree
+ * (0.2: an unnamed button to TalkBack and uiautomator), and the icon alone has no name.
+ */
+@Composable
+internal fun NewReminderButton(expanded: Boolean, onClick: () -> Unit) {
+    val label = stringResource(R.string.newreminder_new_reminder)
+    ExtendedFloatingActionButton(onClick = onClick, expanded = expanded, modifier = Modifier.semantics { contentDescription = label },
+        icon = { Icon(painterResource(R.drawable.ic_alarm_add), contentDescription = null) }, text = { Text(label) })
+}
 
 @Composable
 private fun NotesList(notes: SafNotes, shown: List<NoteRef>?, warning: String?, onPick: () -> Unit, onOpen: (NoteRef) -> Unit) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- TalkBack names the Reminders tab's "New reminder" button; it was an unnamed button before.
+
 ## 0.2
 
 The focus of this release is code quality: a file-by-file review of the whole app, following the principles of [pstack](https://github.com/cursor/plugins/tree/main/pstack). What you'll notice:
