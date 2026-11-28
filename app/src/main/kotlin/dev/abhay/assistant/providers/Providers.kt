@@ -29,6 +29,8 @@ enum class Capability(val domain: Domain, val doing: String) {
     ListTick(Domain.Lists, "tick off items"),
     EventAdd(Domain.Calendar, "add events"),
     EventRead(Domain.Calendar, "read your agenda"),
+    /** Move or delete an event in place (the calendar provider's update and delete). */
+    EventChange(Domain.Calendar, "change events"),
 }
 
 /**
@@ -73,7 +75,7 @@ data object PhoneCalendar : Provider {
     override val id = "phone_calendar"
     override val label = "Your phone's calendar"
     override val description = "Every calendar synced to this phone"
-    override val can = setOf(Capability.EventAdd, Capability.EventRead)
+    override val can = setOf(Capability.EventAdd, Capability.EventRead, Capability.EventChange)
 }
 
 /** A clock app found on the phone: it takes SET_ALARM; and whether it declares SHOW_ALARMS, SET_TIMER and SHOW_TIMERS. */
@@ -228,13 +230,16 @@ object Providers {
      * For a request no tool did: why a tool it names can't run with its provider, or null; and the
      * provider to choose instead, by name, only when one on the phone could do it.
      */
-    fun whyNot(request: String, unrouted: List<Tool>, configs: Map<String, ToolConfig>, choice: ProviderChoice, facts: ProviderFacts): String? =
+    fun whyNot(request: String, unrouted: List<Tool>, configs: Map<String, ToolConfig>, choice: ProviderChoice, facts: ProviderFacts): WhyNot? =
         ToolRouter.route(request, unrouted, configs).firstNotNullOfOrNull { tool ->
             blocker(tool, choice, facts)?.let { blocked ->
                 val instead = alternative(tool, choice, facts)?.let { " Choose ${it.label} in Settings → Providers." }.orEmpty()
-                "${tool.title}: ${blocked.why}.$instead"
+                WhyNot(tool.name, "${tool.title}: ${blocked.why}.$instead")
             }
         }
+
+    /** A request's reply when the tool it names can't run with its provider: [tool]'s name and [text], why. */
+    data class WhyNot(val tool: String, val text: String)
 
     /** Another provider on the phone that could run [tool] once chosen, or null. */
     fun alternative(tool: Tool, choice: ProviderChoice, facts: ProviderFacts): Provider? {

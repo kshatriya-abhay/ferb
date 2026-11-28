@@ -44,7 +44,7 @@ class ToolSchemasTest {
         // On: no permission, special access, folder or other app to set up first. A request only
         // reaches the tools it mentions (ToolRouter), so more tools on doesn't crowd Needle 3.
         // Setup's tools page sets up the rest (SetupGroup).
-        val needsSetup = listOf(MakeCall, SendText, ShowAgenda, AddEvent, AddReminder, AddToList, ShowList, CheckOff)
+        val needsSetup = listOf(MakeCall, SendText, ShowAgenda, AddEvent, ChangeEvent, AddReminder, AddToList, ShowList, CheckOff)
         assertThat(Tools.all.filter { it.onByDefault }).containsExactlyElementsIn(Tools.all - needsSetup.toSet())
         // Every tool that asks for a permission is among those.
         assertThat(Tools.all.filter { it.permissions.isNotEmpty() }.toSet()).isEqualTo(needsSetup.filter { it.permissions.isNotEmpty() }.toSet())

@@ -156,7 +156,8 @@ set -euo pipefail
 DIR=build/tool-check
 ./gradlew --no-daemon -q testDebugUnitTest --tests '*ToolSchemasTest*'
 # Needle 3 doesn't understand Hindi: the @hi section is for the computer's model only.
-python3 tool-check/lines.py --skip hi tool-check/requests.txt > "$DIR/requests.txt"
+# TOOL_CHECK_REQUESTS: another set in the same format (tool-check/changes.txt), never a closed one.
+python3 tool-check/lines.py --skip hi "${TOOL_CHECK_REQUESTS:-tool-check/requests.txt}" > "$DIR/requests.txt"
 if [ "$usage_mode" = unrouted ]; then
   TOOL_CHECK_RAW=1 "$DIR/tool_check" app/src/main/assets/needle3.cact "app/build/tool-check/${usage_set}.json" "$DIR/requests.txt" ${FACTS:+"$FACTS"} \
     > "app/build/tool-check/${usage_set}.answers"

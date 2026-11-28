@@ -85,6 +85,8 @@ In Android's **Settings → Apps → Default apps → Digital assistant app**, p
 | Messages | | "Text Priya I'm running late" (always asks first; you press send) |
 | Agenda | | "What's on tomorrow?" |
 | Calendar | | "Add the dentist to my calendar tomorrow at 5 pm" (always asks first) |
+| Change events | | "Move the dentist to Friday", "Cancel the lunch with Priya tomorrow" (always asks first; Undo after) |
+| Change alarms | ✓ | "Cancel the 7 am alarm", "Move the 7:15 am alarm to 7:45" (always asks first; Google Clock only) |
 
 How each one works, and when Ferb asks first: [docs/how-it-works.md](docs/how-it-works.md).
 

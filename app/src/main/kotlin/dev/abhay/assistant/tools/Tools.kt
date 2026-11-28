@@ -37,7 +37,7 @@ import android.content.BroadcastReceiver
  * launcher apps, notes apps, maps, the dialer and the messages app), plain Android APIs (torch, volume, media keys) or the phone's calendar (CalendarTools.kt). None needs the assistant role.
  */
 object Tools {
-    val all: List<Tool> = listOf(SetAlarm, SetTimer, OpenApp, OpenSettings, Flashlight, ShowAlarms, SetVolume, MediaControl, TakePhoto, CreateNote, AddToList, ShowList, CheckOff, AddReminder, GetDirections, MakeCall, SendText, ShowAgenda, AddEvent)
+    val all: List<Tool> = listOf(SetAlarm, SetTimer, OpenApp, OpenSettings, Flashlight, ShowAlarms, SetVolume, MediaControl, TakePhoto, CreateNote, AddToList, ShowList, CheckOff, AddReminder, GetDirections, MakeCall, SendText, ShowAgenda, AddEvent, ChangeEvent, ChangeAlarm)
 
     fun byName(name: String): Tool? = all.firstOrNull { it.name == name }
 
@@ -106,6 +106,10 @@ object SetAlarm : Tool(
     // Hindi for wake me ("6 baje utha dena", "jaga dena"): typed Hinglish without "alarm" reached
     // every tool and became a calendar event (2026-10-12).
     override val keywords = listOf("alarm", "wake", "get up", "up at", "utha", "uthana", "utha dena", "jaga", "jagana", "jaga dena")
+
+    // Changing or cancelling an alarm is change_alarm's: "change the alarm to 6" called set_alarm at
+    // 0.48, over its bar, on the fresh set before change_alarm (2026-11-28), setting a second alarm.
+    override val ruledOutBy = ChangeCues.with("cancel|delete|remove|move|reschedule|postpone|change|turn off|switch off|hata|hatao|badal|badlo|band")
 
     override val schema = """
         {"name": "set_alarm",

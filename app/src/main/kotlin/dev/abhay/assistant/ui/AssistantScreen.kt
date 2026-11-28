@@ -589,7 +589,7 @@ internal fun ReplyBubble(
                 offered != null -> Text(stringResource(R.string.assistant_s_is_off, offered.title), style = MaterialTheme.typography.bodyLarge)
                 exchange.nothingAsked -> Text(stringResource(NOTHING_ASKED), style = MaterialTheme.typography.bodyLarge)
                 // A tool the request names whose provider can't do it: why.
-                exchange.unavailable != null -> Text(exchange.unavailable, style = MaterialTheme.typography.bodyLarge)
+                exchange.unavailable != null -> Text(exchange.unavailable.text, style = MaterialTheme.typography.bodyLarge)
                 exchange.calls.isEmpty() -> Text(stringResource(R.string.assistant_i_can_t_do_that), style = MaterialTheme.typography.bodyLarge)
                 asking && !choosing -> Text(stringResource(R.string.assistant_shall_i_do_this), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -603,6 +603,13 @@ internal fun ReplyBubble(
                 }
             }
             offered?.let { tool -> Button(onClick = { onTurnOn(tool.name) }) { Text(stringResource(R.string.assistant_turn_on)) } }
+            // A clock tool its clock can't serve (change_alarm with another clock): the alarms, to do it there.
+            if (exchange.unavailable?.let { Tools.byName(it.tool)?.domain } == dev.abhay.assistant.providers.Domain.Clock) {
+                val context = LocalContext.current
+                TextButton(onClick = { Tools.start(context, android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), "Opened the alarms") }) {
+                    Text("Show alarms")
+                }
+            }
             if (asking) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!choosing) Button(onClick = onRun) { Text(only?.confirm ?: Prepared.Ready.CONFIRM) }

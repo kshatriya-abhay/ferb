@@ -26,7 +26,7 @@ internal fun AssistantViewModel.Exchange.record(): ChatRecord {
                 is Prepared.Invalid -> RecordLine(p.reason, tool, RecordLine.Kind.Failed)
             }
         }
-    } + listOfNotNull(unavailable?.let { RecordLine(it, kind = RecordLine.Kind.Failed) })
+    } + listOfNotNull(unavailable?.let { RecordLine(it.text, tool = it.tool, kind = RecordLine.Kind.Failed) })
     val head = when {
         reply.error != null -> Head.Error
         turnOn.isNotEmpty() -> Head.Off

@@ -110,7 +110,7 @@ class ToolStateTest {
         assertThat(routed).containsExactly(SetAlarm, AddToList, Flashlight).inOrder()
         assertThat(unrouted).containsExactly(SetTimer, ShowAlarms).inOrder()
         // No other clock installed: nothing to choose, so the reply doesn't send you to Providers.
-        assertThat(Providers.whyNot("set a timer for 10 minutes", unrouted, configs, markdown, facts))
+        assertThat(Providers.whyNot("set a timer for 10 minutes", unrouted, configs, markdown, facts)?.text)
             .isEqualTo("Timers: Simple Alarm Clock can't start timers.")
         assertThat(Providers.whyNot("turn on the torch", unrouted, configs, markdown, facts)).isNull()
     }
@@ -118,7 +118,7 @@ class ToolStateTest {
     @Test
     fun theReplyNamesAnotherProviderOnlyWhenOneCouldDoIt() {
         fun why(tool: Tool, facts: ProviderFacts, choice: ProviderChoice = ProviderChoice()) =
-            Providers.whyNot(tool.keywords.first(), listOf(tool), mapOf(tool.name to on(tool)), choice, facts)
+            Providers.whyNot(tool.keywords.first(), listOf(tool), mapOf(tool.name to on(tool)), choice, facts)?.text
         val simpleChosen = ProviderChoice(mapOf(Domain.Clock to "com.better.alarm"))
         assertThat(why(SetTimer, phone.copy(clocks = listOf(simple, google)), simpleChosen))
             .isEqualTo("Timers: Simple Alarm Clock can't start timers. Choose Clock in Settings → Providers.")

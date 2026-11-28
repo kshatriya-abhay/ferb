@@ -100,7 +100,7 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
         /** When no tool did it: the tools that are off but that the request mentions, offered to turn on. */
         val turnOn: List<String> = emptyList(),
         /** When no tool did it: why a tool the request mentions can't run with its provider ("Simple Alarm Clock can't start timers"). */
-        val unavailable: String? = null,
+        val unavailable: Providers.WhyNot? = null,
         /** Jev's reply, when it selected the tool ([LinkPolicy.select]); its pick, or why it failed, shows in the details. */
         val jev: JevReply? = null,
         /** The steps the request took, as they ran ("Voice: Gemini Nano → Rewrite: Gemini Nano → Needle 3 (0.81)"). */

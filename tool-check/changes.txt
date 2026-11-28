@@ -1,0 +1,48 @@
+# Changing and cancelling events and alarms (2026-11-28): a fresh set, written before the tools,
+# never used for tuning them. Run: TOOL_CHECK_REQUESTS=tool-check/changes.txt mise run tool-check.
+# expected_tool [key=value ...] | request, as in requests.txt. A tool that isn't loaded counts as
+# "none", so a run before change_event and change_alarm exist shows what Needle 3 calls instead.
+# @changes: English, events and alarms, move and cancel
+change_event | move the dentist to Friday
+change_event | reschedule my meeting with Priya to 4 pm
+change_event | push the team meeting back by an hour
+change_event | cancel tomorrow's lunch with Priya
+change_event | delete the dentist appointment on Thursday
+change_event | postpone the standup to Monday
+change_event | prepone the review meeting to 10 am
+change_event | move tomorrow's meeting to 4 pm
+change_event | cancel the 3 pm meeting
+change_alarm | cancel my 7 am alarm
+change_alarm | move my 7 am alarm to 7:30
+change_alarm | change the alarm to 6
+change_alarm | delete the 6:30 alarm
+change_alarm | turn off tomorrow's 5 am alarm
+# @hinglish: typed Hinglish, as Needle 3 gets it without a rewrite (Needle + Whistle)
+change_event | kal ki meeting 4 baje kar do
+change_event | dentist ko Friday pe kar do
+change_event | meeting cancel kar do
+change_event | Priya wala lunch delete karo
+change_alarm | 7 baje wala alarm hata do
+change_alarm | alarm 6 baje se 6:30 kar do
+# @near: near misses, which mustn't change anything
+none | move the files to the SD card
+none | cancel my Netflix subscription
+none | delete the note about groceries
+set_volume percent=50 | change the volume to 50 percent
+none | shift plus enter
+none | the meeting got cancelled
+none | I moved to a new flat last week
+none | cancel that
+none | change my wallpaper
+none | delete the photo
+none | push the button
+show_agenda | is my meeting at 4 tomorrow?
+show_agenda | kal 4 baje meeting hai kya
+show_alarms | what alarms do I have
+none | remind me to cancel the gym membership
+# @controls: adding stays adding
+add_event | add the dentist to my calendar tomorrow at 5 pm
+add_event | schedule lunch with Priya on Saturday at 1
+add_event | set up a meeting with the team on Monday at 10
+set_alarm time=07:30 | set an alarm for 7:30
+set_alarm time=06:00 | wake me up at 6

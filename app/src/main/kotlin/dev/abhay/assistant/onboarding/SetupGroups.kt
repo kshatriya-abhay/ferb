@@ -3,6 +3,7 @@ package dev.abhay.assistant.onboarding
 import dev.abhay.assistant.tools.AddEvent
 import dev.abhay.assistant.tools.AddReminder
 import dev.abhay.assistant.tools.AddToList
+import dev.abhay.assistant.tools.ChangeEvent
 import dev.abhay.assistant.tools.CheckOff
 import dev.abhay.assistant.tools.MakeCall
 import dev.abhay.assistant.tools.SendText
@@ -23,7 +24,7 @@ import dev.abhay.assistant.providers.ToolState
  */
 enum class SetupGroup(val title: String, val tools: List<Tool>) {
     CallsAndMessages("Calls & Messages", listOf(MakeCall, SendText)),
-    AgendaAndCalendar("Agenda & Calendar", listOf(ShowAgenda, AddEvent)),
+    AgendaAndCalendar("Agenda & Calendar", listOf(ShowAgenda, AddEvent, ChangeEvent)),
     Reminders("Reminders", listOf(AddReminder)),
     Lists("Lists", listOf(AddToList, ShowList, CheckOff));
 

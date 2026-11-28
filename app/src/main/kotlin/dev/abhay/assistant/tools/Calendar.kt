@@ -22,8 +22,36 @@ import java.time.ZoneOffset
  */
 data class CalendarInfo(val id: Long, val name: String, val account: String, val writable: Boolean, val primary: Boolean = false, val local: Boolean = false)
 
-/** One occurrence of an event (a repeating event has one per day it's on), times in epoch milliseconds. */
-data class CalendarEvent(val id: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean = false, val location: String? = null)
+/**
+ * One occurrence of an event (a repeating event has one per day it's on), times in epoch milliseconds.
+ * For changing it ([ChangeEvent]): its [calendarId] and [calendar] name; [changeable], in a calendar
+ * Ferb may write to and organised by the user (not someone else's invitation); [repeating], one
+ * occurrence of a series; [zone] and [description], to put a deleted one back as it was.
+ */
+data class CalendarEvent(
+    val id: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean = false, val location: String? = null,
+    val calendarId: Long = 0, val calendar: String? = null, val changeable: Boolean = false, val repeating: Boolean = false,
+    val zone: String? = null, val description: String? = null,
+)
+
+/** Changing the phone's events in place ([ChangeEvent]): Android's calendar provider, or a fake in tests. */
+interface CalendarEdits {
+    /** How many guests [event] has besides the user (a deleted event with guests can't be put back with their replies). */
+    fun guests(event: Long): Int?
+    fun move(event: Long, begin: Long, end: Long): Boolean
+    fun delete(event: Long): Boolean
+    /** Adds [event] again as it was (an Undo after deleting it); its new id. */
+    fun restore(event: CalendarEvent): Long?
+
+    companion object {
+        val NONE = object : CalendarEdits {
+            override fun guests(event: Long): Int? = null
+            override fun move(event: Long, begin: Long, end: Long) = false
+            override fun delete(event: Long) = false
+            override fun restore(event: CalendarEvent): Long? = null
+        }
+    }
+}
 
 /**
  * The phone's calendars and their events, as Android's calendar provider has them (synced by
@@ -33,7 +61,9 @@ data class CalendarEvent(val id: Long, val title: String, val begin: Long, val e
 class CalendarBook(
     private val loadCalendars: () -> List<CalendarInfo>?,
     private val loadEvents: (from: Long, to: Long) -> List<CalendarEvent>?,
-    private val zone: ZoneId = ZoneId.systemDefault(),
+    val zone: ZoneId = ZoneId.systemDefault(),
+    /** Moving, deleting and putting back events ([ChangeEvent]). */
+    val edits: CalendarEdits = CalendarEdits.NONE,
 ) {
     /** The calendars shown in the calendar app. */
     fun calendars(): List<CalendarInfo>? = loadCalendars()
@@ -51,6 +81,10 @@ class CalendarBook(
         val to = day.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
         return loadEvents(from, to)?.let { onDay(it, day, zone) }
     }
+
+    /** Every event that overlaps [from]..[to] (epoch milliseconds), one entry per event; null without the permission. */
+    fun window(from: Long, to: Long): List<CalendarEvent>? =
+        loadEvents(from, to)?.filter { it.begin < to && it.end > from }?.distinctBy { it.id }?.sortedBy { it.begin }
 
     /** The timed events that overlap [begin]..[end] (epoch milliseconds), for a clash warning. */
     fun overlapping(begin: Long, end: Long): List<CalendarEvent>? =
@@ -93,7 +127,39 @@ class CalendarBook(
         fun from(context: Context): CalendarBook = CalendarBook(
             loadCalendars = { if (canRead(context)) calendars(context) else null },
             loadEvents = { from, to -> if (canRead(context)) events(context, from, to) else null },
+            edits = ProviderEdits(context),
         )
+
+        /** [CalendarEdits] on Android's calendar provider; each needs the calendar permissions, else it does nothing. */
+        private class ProviderEdits(private val context: Context) : CalendarEdits {
+            private fun uri(event: Long) = ContentUris.withAppendedId(Events.CONTENT_URI, event)
+
+            override fun guests(event: Long): Int? {
+                if (!canRead(context)) return null
+                val where = "${Attendees.EVENT_ID} = ? AND (${Attendees.ATTENDEE_RELATIONSHIP} IS NULL OR ${Attendees.ATTENDEE_RELATIONSHIP} != ${Attendees.RELATIONSHIP_ORGANIZER})"
+                return context.contentResolver.query(Attendees.CONTENT_URI, arrayOf(Attendees._ID), where, arrayOf(event.toString()), null)?.use { it.count }
+            }
+
+            override fun move(event: Long, begin: Long, end: Long): Boolean = canWrite(context) &&
+                context.contentResolver.update(uri(event), ContentValues().apply { put(Events.DTSTART, begin); put(Events.DTEND, end) }, null, null) > 0
+
+            override fun delete(event: Long): Boolean = canWrite(context) && delete(context, event)
+
+            override fun restore(event: CalendarEvent): Long? {
+                if (!canWrite(context)) return null
+                val values = ContentValues().apply {
+                    put(Events.CALENDAR_ID, event.calendarId)
+                    put(Events.TITLE, event.title)
+                    put(Events.DTSTART, event.begin)
+                    put(Events.DTEND, event.end)
+                    put(Events.ALL_DAY, if (event.allDay) 1 else 0)
+                    put(Events.EVENT_TIMEZONE, event.zone ?: if (event.allDay) "UTC" else ZoneId.systemDefault().id)
+                    event.location?.let { put(Events.EVENT_LOCATION, it) }
+                    event.description?.let { put(Events.DESCRIPTION, it) }
+                }
+                return context.contentResolver.insert(Events.CONTENT_URI, values)?.let(ContentUris::parseId)?.takeIf { it >= 0 }
+            }
+        }
 
         private fun calendars(context: Context): List<CalendarInfo> {
             val columns = arrayOf(
@@ -118,7 +184,8 @@ class CalendarBook(
             val uri = Instances.CONTENT_URI.buildUpon().also { ContentUris.appendId(it, from); ContentUris.appendId(it, to) }.build()
             val columns = arrayOf(
                 Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY,
-                Instances.EVENT_LOCATION,
+                Instances.EVENT_LOCATION, Instances.CALENDAR_ID, Instances.CALENDAR_DISPLAY_NAME, Instances.CALENDAR_ACCESS_LEVEL,
+                Instances.ORGANIZER, Instances.OWNER_ACCOUNT, Instances.RRULE, Instances.ORIGINAL_ID, Instances.EVENT_TIMEZONE, Instances.DESCRIPTION,
             )
             // Shown calendars only, and not the events the user declined or that were cancelled
             // (either may be unset, which SQL's != would also leave out).
@@ -132,6 +199,11 @@ class CalendarBook(
                         id = c.getLong(0), title = c.getString(1)?.ifBlank { null } ?: "(No title)",
                         begin = c.getLong(2), end = c.getLong(3), allDay = c.getInt(4) == 1,
                         location = c.getString(5)?.ifBlank { null },
+                        calendarId = c.getLong(6), calendar = c.getString(7),
+                        // Ferb changes only what the user organised, in a calendar it may write to.
+                        changeable = c.getInt(8) >= Calendars.CAL_ACCESS_CONTRIBUTOR && c.getString(9).let { it.isNullOrBlank() || it == c.getString(10) },
+                        repeating = !c.getString(11).isNullOrBlank() || (!c.isNull(12) && c.getLong(12) > 0),
+                        zone = c.getString(13), description = c.getString(14)?.ifBlank { null },
                     )
                 }
             }

@@ -22,7 +22,8 @@ class ToolConfigTest {
 
     @Test
     fun configsSurviveTheirJson() {
-        val config = ToolConfig(enabled = true, alwaysConfirm = true, runFrom = 0.55, keywords = listOf("alarm", "rise and shine"))
+        // ruledOutBy isn't saved: always the tool's own.
+        val config = ToolConfig(enabled = true, alwaysConfirm = true, runFrom = 0.55, keywords = listOf("alarm", "rise and shine"), ruledOutBy = SetAlarm.ruledOutBy)
         assertThat(ToolConfig.fromJson(config.toJson(SetAlarm), SetAlarm)).isEqualTo(config)
     }
 
