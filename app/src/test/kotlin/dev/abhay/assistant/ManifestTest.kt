@@ -69,7 +69,8 @@ class ManifestTest {
     fun clockAppsAreVisibleForTheClockProvider() {
         // Seeing them only: package visibility, no permission (Settings → Providers).
         val actions = elements("queries").single().getElementsByTagName("action").let { a -> (0 until a.length).map { (a.item(it) as Element).getAttributeNS(android, "name") } }
-        assertThat(actions).containsAtLeast("android.intent.action.SET_ALARM", "android.intent.action.SHOW_ALARMS")
+        assertThat(actions).containsAtLeast("android.intent.action.SET_ALARM", "android.intent.action.SHOW_ALARMS",
+            "android.intent.action.SET_TIMER", "android.intent.action.SHOW_TIMERS")
     }
 
     @Test

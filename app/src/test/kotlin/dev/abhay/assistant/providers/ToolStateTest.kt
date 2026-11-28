@@ -109,8 +109,27 @@ class ToolStateTest {
         // Lists without the folder still reach it: their reply offers the picker.
         assertThat(routed).containsExactly(SetAlarm, AddToList, Flashlight).inOrder()
         assertThat(unrouted).containsExactly(SetTimer, ShowAlarms).inOrder()
+        // No other clock installed: nothing to choose, so the reply doesn't send you to Providers.
         assertThat(Providers.whyNot("set a timer for 10 minutes", unrouted, configs, markdown, facts))
-            .isEqualTo("Timers: Simple Alarm Clock can't start timers. Choose another in Settings → Providers.")
+            .isEqualTo("Timers: Simple Alarm Clock can't start timers.")
         assertThat(Providers.whyNot("turn on the torch", unrouted, configs, markdown, facts)).isNull()
+    }
+
+    @Test
+    fun theReplyNamesAnotherProviderOnlyWhenOneCouldDoIt() {
+        fun why(tool: Tool, facts: ProviderFacts, choice: ProviderChoice = ProviderChoice()) =
+            Providers.whyNot(tool.keywords.first(), listOf(tool), mapOf(tool.name to on(tool)), choice, facts)
+        val simpleChosen = ProviderChoice(mapOf(Domain.Clock to "com.better.alarm"))
+        assertThat(why(SetTimer, phone.copy(clocks = listOf(simple, google)), simpleChosen))
+            .isEqualTo("Timers: Simple Alarm Clock can't start timers. Choose Clock in Settings → Providers.")
+        assertThat(why(SetAlarm, phone.copy(clocks = emptyList()))).isEqualTo("Alarms: ${Providers.NO_CLOCK}.")
+        assertThat(why(CreateNote, phone.copy(notesApp = false)))
+            .isEqualTo("Notes: ${Providers.NO_NOTES_APP}. Choose ${MarkdownNotes.label} in Settings → Providers.")
+    }
+
+    @Test
+    fun anUnmeasuredClockThatDeclaresTimersRunsThem() {
+        val oem = InstalledClock("com.android.deskclock", "Clock", showsAlarms = true, setsTimers = true)
+        assertThat(state(SetTimer, phone.copy(clocks = listOf(oem)))).isEqualTo(ToolState.On)
     }
 }

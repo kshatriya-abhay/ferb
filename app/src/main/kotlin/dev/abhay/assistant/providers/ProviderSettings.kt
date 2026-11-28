@@ -66,13 +66,16 @@ class ProviderSettings(context: Context) {
         private const val VERSION = "v"
         private const val CALENDAR = "calendar_id"
 
-        /** Reads what's installed: the clocks (SET_ALARM, SHOW_ALARMS), a notes app (CREATE_NOTE) and Obsidian. Visible through the manifest's `<queries>`. */
+        /** Reads what's installed: the clocks (SET_ALARM, SHOW_ALARMS, SET_TIMER, SHOW_TIMERS), a notes app (CREATE_NOTE) and Obsidian. Visible through the manifest's `<queries>`. */
         fun read(context: Context, folder: Boolean): ProviderFacts {
             val pm = context.packageManager
             fun handlers(intent: Intent) = pm.queryIntentActivities(intent, 0).map { it.activityInfo }
-            val shows = handlers(Intent(AlarmClock.ACTION_SHOW_ALARMS)).map { it.packageName }.toSet()
+            fun packages(action: String) = handlers(Intent(action)).map { it.packageName }.toSet()
+            val shows = packages(AlarmClock.ACTION_SHOW_ALARMS)
+            val timers = packages(AlarmClock.ACTION_SET_TIMER)
+            val showsTimers = packages(AlarmClock.ACTION_SHOW_TIMERS)
             val clocks = handlers(Intent(AlarmClock.ACTION_SET_ALARM)).distinctBy { it.packageName }
-                .map { InstalledClock(it.packageName, it.applicationInfo.loadLabel(pm).toString(), it.packageName in shows) }
+                .map { InstalledClock(it.packageName, it.applicationInfo.loadLabel(pm).toString(), it.packageName in shows, it.packageName in timers, it.packageName in showsTimers) }
             return ProviderFacts(
                 clocks = clocks,
                 notesApp = handlers(Intent(CreateNote.ACTION).setType("text/plain")).isNotEmpty(),

@@ -950,18 +950,25 @@ fun ProvidersScreen(settings: SettingsViewModel, onBack: () -> Unit) {
             val f = facts ?: return@Column
             Domain.entries.forEach { domain ->
                 SectionTitle(domain.title)
-                val offered = Providers.offered(domain, f, choice)
+                val offered = Providers.offered(domain, f)
                 val resolved = Providers.resolve(domain, choice, f)
                 val current = (resolved as? Resolved.Found)?.provider
-                if (offered.isNotEmpty()) Group(offered.map { provider ->
+                // Every provider Ferb knows, so the choice is visible; each says what the phone lacks for it.
+                if (offered.isNotEmpty()) Group(offered.map { offer ->
                     { shapes ->
                         SegmentedListItem(
-                            selected = provider == current,
-                            onClick = { settings.choose(domain, provider.id) },
+                            selected = offer.provider == current,
+                            onClick = { settings.choose(domain, offer.provider.id) },
                             shapes = shapes,
-                            supportingContent = { Text(provider.description) },
-                            leadingContent = { RadioButton(selected = provider == current, onClick = null) },
-                        ) { Text(provider.label) }
+                            enabled = offer.choosable,
+                            supportingContent = {
+                                Column {
+                                    Text(offer.provider.description)
+                                    offer.missing?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                }
+                            },
+                            leadingContent = { RadioButton(selected = offer.provider == current, onClick = null, enabled = offer.choosable) },
+                        ) { Text(offer.provider.label) }
                     }
                 })
                 if (resolved is Resolved.Missing) Text(resolved.why, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
