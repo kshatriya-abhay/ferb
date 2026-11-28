@@ -13,6 +13,7 @@ import dev.abhay.assistant.ui.PrivacyScreen
 import dev.abhay.assistant.ui.GeminiScreen
 import dev.abhay.assistant.ui.NavStack
 import dev.abhay.assistant.ui.popped
+import dev.abhay.assistant.ui.pushed
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -110,7 +111,6 @@ class ChatActivity : ComponentActivity() {
                     return@AnimatedContent
                 }
                 var stack by rememberSaveable(stateSaver = Screen.stackSaver(Page.Assistant)) { mutableStateOf(listOf<Screen>(Page.Assistant)) }
-                val open = { screen: Screen -> stack = stack + screen }
                 // A note opens in Obsidian (Ferb has no viewer of its own); without it, a short message.
                 val showNote = { note: NoteRef ->
                     if (!Obsidian.open(this@ChatActivity, note)) {
@@ -132,14 +132,16 @@ class ChatActivity : ComponentActivity() {
                 NavStack(stack, onBack = back) { screen ->
                     // A screen's own back pops only itself (review P2-130).
                     @Suppress("NAME_SHADOWING") val back = { stack = stack.popped(screen) }
+                    // And opens only from this screen while it's on top, once.
+                    val open = { next: Screen -> stack = stack.pushed(next, from = screen) }
                     when (screen) {
                         // Setup is onboarding's, not the chat's: its root here is the chat.
                         Page.Assistant, Page.Setup -> AssistantScreen(viewModel, onOpenSettings = { open(Page.Settings) },
-                            onOpenLink = { stack = stack + Page.Settings + Page.Link }, onOpenNotes = { open(Page.Notes) })
+                            onOpenLink = { stack = stack.pushed(Page.Settings, Page.Link, from = screen) }, onOpenNotes = { open(Page.Notes) })
                         Page.Notes, Page.Reminders -> NotesScreen(viewModel, onOpen = { showNote(it) }, onBack = back,
                             tab = if (screen == Page.Reminders) NotesTab.Reminders else NotesTab.Notes,
                             // The page beneath becomes the Reminders tab, so Save or Back lands there.
-                            onNewReminder = { stack = stack.dropLast(1) + Page.Reminders + Page.NewReminder })
+                            onNewReminder = { stack = stack.popped(screen).pushed(Page.Reminders, Page.NewReminder) })
                         Page.NewReminder -> NewReminderScreen(viewModel, onDone = back)
                         Page.Settings -> SettingsScreen(settings, onOpenTools = { open(Page.Tools) }, onOpenLink = { open(Page.Link) }, onOpenProviders = { open(Page.Providers) }, onOpenAdvanced = { open(Page.Advanced) }, onOpenBench = { open(Page.Bench) }, onOpenLicences = { open(Page.Licences) }, onOpenPrivacy = { open(Page.Privacy) }, onBack = back)
                         Page.Licences -> LicencesScreen(onBack = back)

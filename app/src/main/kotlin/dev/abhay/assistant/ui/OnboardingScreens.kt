@@ -350,11 +350,11 @@ private fun SetupTools(settings: SettingsViewModel) {
 fun Onboarding(settings: SettingsViewModel, onDone: () -> Unit) {
     val page = rememberSaveable { mutableStateOf(Page.Welcome) }
     var stack by rememberSaveable(stateSaver = Screen.stackSaver(Screen.Page.Setup)) { mutableStateOf(listOf<Screen>(Screen.Page.Setup)) }
-    val open = { screen: Screen -> stack = stack + screen }
     val back = { stack = stack.popped() }
     NavStack(stack, onBack = back) { screen ->
-        // A screen's own back pops only itself (review P2-130).
+        // A screen's own back pops only itself (review P2-130), and it opens only while on top, once.
         @Suppress("NAME_SHADOWING") val back = { stack = stack.popped(screen) }
+        val open = { next: Screen -> stack = stack.pushed(next, from = screen) }
         when (screen) {
             Screen.Page.Tools -> ToolsScreen(settings, onOpenTool = { open(Screen.Tool(it)) }, onBack = back)
             Screen.Page.Providers -> ProvidersScreen(settings, onBack = back)

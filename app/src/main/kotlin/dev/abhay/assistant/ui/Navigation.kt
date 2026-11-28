@@ -110,6 +110,15 @@ object Nav {
 fun <T> List<T>.popped(from: T = last()): List<T> = if (size > 1 && last() == from) dropLast(1) else this
 
 /**
+ * This stack with [screens] on top: only while [from], the screen whose button asked, is on top, and
+ * not again when they already are. A screen leaving on a forward move stays tappable through its
+ * transition: a second tap on the chat's Notes icon pushed Notes twice, and two Notes pages shared
+ * one saved-state key ("Key notes was used multiple times", the smoke build, 2026-11-28).
+ */
+fun <T> List<T>.pushed(vararg screens: T, from: T = last()): List<T> =
+    if (last() != from || takeLast(screens.size) == screens.toList()) this else this + screens
+
+/**
  * Ferb's screens, the top of [stack] shown, animated between ([Nav.transform]). Back (button or
  * gesture) pops the stack; the gesture seeks the transition as it's dragged, so the screen beneath
  * peeks (predictive back), and a cancelled swipe settles back. With one screen left, back goes to
