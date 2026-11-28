@@ -43,6 +43,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import dev.abhay.assistant.chat.ChatDays
+import dev.abhay.assistant.chat.ChatRecord
+import dev.abhay.assistant.chat.Head
+import dev.abhay.assistant.chat.RecordLine
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -172,7 +179,7 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
     // The mic, unless audio processing is off (Settings → How Ferb understands you).
     val micAvailable = Mic.shows(pipeline.audio)
     // The one tip to show, if any, among those whose thing is on screen.
-    val startScreen = engine is AssistantEngine.State.Ready && state.history.isEmpty() && state.pending == null
+    val startScreen = engine is AssistantEngine.State.Ready && state.history.isEmpty() && state.past.isEmpty() && state.pending == null
     val places = chatTips(state.history, micShown = state.voice == null && micAvailable,
         linkOff = linkStatus == LinkStatus.NotInstalled || linkStatus == LinkStatus.NotSetUp)
     val tip = Tip.next(places.map { it.tip }, onboarding.seen)?.let { t -> places.first { it.tip == t } }
@@ -219,7 +226,7 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.assistant_clear_chat)) },
                                 onClick = { menu = false; viewModel.clearHistory() },
-                                enabled = state.history.isNotEmpty(),
+                                enabled = state.history.isNotEmpty() || state.past.isNotEmpty(),
                             )
                         }
                     }
@@ -359,6 +366,17 @@ private fun History(
     onTipSeen: (Tip) -> Unit = {},
 ) {
     val list = rememberLazyListState()
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    // The phone's 12- or 24-hour clock, for the time on each request.
+    val clock = remember(locale) { android.text.format.DateFormat.getTimeFormat(context) }
+    fun time(at: Long): String = clock.format(java.util.Date(at))
+    val zone = java.time.ZoneId.systemDefault()
+    val today = java.time.LocalDate.now(zone)
+    // The kept chat, then this launch's, each new day under its own separator.
+    val rows = remember(state.past, state.history, today, locale) {
+        ChatDays.rows<Any>(state.past + state.history, { (it as? ChatRecord)?.at ?: (it as AssistantViewModel.Exchange).at }, zone, today, locale)
+    }
     // A request sent, or an answer arriving: back to the newest message.
     LaunchedEffect(state.pending, state.history.lastOrNull()?.id) { list.animateScrollToItem(0) }
     LazyColumn(
@@ -370,24 +388,110 @@ private fun History(
     ) {
         state.pending?.let { request ->
             item(key = "thinking") { Thinking(state.asking, still = state.transcribing) }
-            item(key = "pending") { RequestBubble(request) }
+            item(key = "pending") { RequestBubble(request, time = time(System.currentTimeMillis())) }
         }
-        items(state.history.asReversed(), key = { it.id }) { exchange ->
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RequestBubble(exchange.request, exchange.heard, exchange.understood)
-                ReplyBubble(
-                    exchange,
-                    onRun = { viewModel.run(exchange.id) },
-                    onSkip = { viewModel.skip(exchange.id) },
-                    onChoose = { index, choice -> viewModel.choose(exchange.id, index, choice) },
-                    onFollowUp = { index, action -> viewModel.followUp(exchange.id, index, action) },
-                    onAdjust = { index, value -> viewModel.adjust(exchange.id, index, value) },
-                    onFollow = { index, value -> viewModel.follow(exchange.id, index, value) },
-                    onDetails = { onDetails(exchange) },
-                    onTurnOn = { tool -> onTurnOn(exchange.id, tool) },
-                    onAllow = { needs -> onAllow(exchange.id, needs) },
-                )
-                tip?.takeIf { it.exchange == exchange.id }?.let { TipCard(it.tip, onDismiss = { onTipSeen(it.tip) }) }
+        items(rows.asReversed(), key = { row ->
+            when (row) {
+                is ChatDays.Row.Day -> "day:${row.label}"
+                is ChatDays.Row.Message -> when (val m = row.item) {
+                    is ChatRecord -> "kept:${m.at}:${System.identityHashCode(m)}"
+                    is AssistantViewModel.Exchange -> m.id
+                    else -> m.hashCode()
+                }
+            }
+        }) { row ->
+            when (row) {
+                is ChatDays.Row.Day -> DaySeparator(row.label)
+                is ChatDays.Row.Message -> when (val m = row.item) {
+                    is ChatRecord -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RequestBubble(m.request, m.heard, m.understood, time = time(m.at))
+                        RecordBubble(m)
+                    }
+                    is AssistantViewModel.Exchange -> {
+                        val exchange = m
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RequestBubble(exchange.request, exchange.heard, exchange.understood, time = time(exchange.at))
+                            ReplyBubble(
+                                exchange,
+                                onRun = { viewModel.run(exchange.id) },
+                                onSkip = { viewModel.skip(exchange.id) },
+                                onChoose = { index, choice -> viewModel.choose(exchange.id, index, choice) },
+                                onFollowUp = { index, action -> viewModel.followUp(exchange.id, index, action) },
+                                onAdjust = { index, value -> viewModel.adjust(exchange.id, index, value) },
+                                onFollow = { index, value -> viewModel.follow(exchange.id, index, value) },
+                                onDetails = { onDetails(exchange) },
+                                onTurnOn = { tool -> onTurnOn(exchange.id, tool) },
+                                onAllow = { needs -> onAllow(exchange.id, needs) },
+                            )
+                            tip?.takeIf { it.exchange == exchange.id }?.let { TipCard(it.tip, onDismiss = { onTipSeen(it.tip) }) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A day's start in the chat: "Today", "Yesterday", or the date in the phone's locale. */
+@Composable
+private fun DaySeparator(label: String) {
+    Box(Modifier.fillMaxWidth().semantics { heading() }, contentAlignment = Alignment.Center) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(12.dp)) {
+            Text(label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * A reply kept from before this launch: its words only, no buttons and no details. A call it
+ * hadn't run shows as not done, struck through; nothing here can run it now.
+ */
+@Composable
+internal fun RecordBubble(record: ChatRecord) {
+    AssistantBubble {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when (record.head) {
+                Head.Error -> Text(stringResource(R.string.assistant_something_went_wrong_try_again), style = MaterialTheme.typography.bodyLarge)
+                Head.Off -> Text(stringResource(R.string.assistant_s_is_off, record.offTool?.let(Tools::byName)?.title ?: record.offTool.orEmpty()), style = MaterialTheme.typography.bodyLarge)
+                Head.NothingAsked -> Text(stringResource(NOTHING_ASKED), style = MaterialTheme.typography.bodyLarge)
+                Head.CantDo -> Text(stringResource(R.string.assistant_i_can_t_do_that), style = MaterialTheme.typography.bodyLarge)
+                Head.NotDone -> Text(stringResource(R.string.assistant_not_done), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                null -> Unit
+            }
+            record.reply.forEach { line ->
+                val tool = line.tool?.let(Tools::byName)
+                val failed = line.kind == RecordLine.Kind.Failed
+                val muted = line.kind == RecordLine.Kind.NotDone
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(shape = CircleShape, modifier = Modifier.size(36.dp), color = when {
+                        failed -> MaterialTheme.colorScheme.errorContainer
+                        muted -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        else -> MaterialTheme.colorScheme.secondaryContainer
+                    }) {
+                        Box(contentAlignment = Alignment.Center) {
+                            when {
+                                failed -> Icon(Icons.Default.Warning, contentDescription = null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
+                                tool != null -> Icon(painterResource(tool.icon), contentDescription = null, Modifier.size(18.dp))
+                                else -> Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    Text(line.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
+                        color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+                        textDecoration = if (muted) TextDecoration.LineThrough else null)
+                }
+                if (line.items.isNotEmpty()) Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    line.items.forEach { item ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(item.lead, Modifier.width(84.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f)) {
+                                Text(item.text, style = MaterialTheme.typography.bodyMedium)
+                                item.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -398,7 +502,7 @@ private fun History(
  * for a typed one, what the rewrite [understood] it as, when that differs.
  */
 @Composable
-internal fun RequestBubble(text: String, heard: String? = null, understood: String? = null) {
+internal fun RequestBubble(text: String, heard: String? = null, understood: String? = null, time: String? = null) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Surface(
             color = MaterialTheme.colorScheme.primary,
@@ -414,6 +518,10 @@ internal fun RequestBubble(text: String, heard: String? = null, understood: Stri
                 }
                 understood?.let {
                     Text(stringResource(R.string.assistant_understood_as_s, it), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+                }
+                time?.let {
+                    Text(it, Modifier.align(Alignment.End), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
                 }
             }

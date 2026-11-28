@@ -136,7 +136,7 @@
     <string name="settings_private_computer">On this phone, with no internet, and your computer.</string>
     <string name="privacy_intro">Ferb has no internet access, analytics, ads or accounts.</string>
     <string name="privacy_phone_title">What stays on your phone</string>
-    <string name="privacy_phone_body">Needle 3 and Whistle run on the phone, and so does Gemini Nano, in Android\'s AICore. Your settings and reminders stay in Ferb. Notes go to the folder you pick. The chat lasts only while Ferb is open, and recordings aren\'t kept. Contacts and the calendar are read on the phone, only for the tools you turn on.</string>
+    <string name="privacy_phone_body">Needle 3 and Whistle run on the phone, and so does Gemini Nano, in Android\'s AICore. Your settings and reminders stay in Ferb. Notes go to the folder you pick. The chat is kept on the phone for as long as Settings → Chat history says (7 days unless you change it), never in backups; recordings aren\'t kept. Contacts and the calendar are read on the phone, only for the tools you turn on.</string>
     <string name="privacy_leaves_title">What can leave your phone</string>
     <string name="privacy_leaves_body">Android downloads and updates Gemini Nano; Google\'s terms for it apply. With Ferb Link, your requests can go to your own computer over Tailscale. With Jev (Settings → Advanced, off unless you turn it on), each request\'s text and your tools\' names go to TypeSafe, in the US.</string>
     <string name="privacy_remove_title">Removing your data</string>
@@ -145,4 +145,13 @@
     <string name="battery_saver_voice">Battery Saver is on. Gemini Nano voice doesn\'t work until you turn it off.</string>
     <string name="battery_saver_settings">Settings</string>
     <string name="battery_limits_voice">Android\'s battery limits stopped Gemini Nano voice. Try again later.</string>
+    <string name="settings_chat_history">Chat history</string>
+    <string name="settings_chat_history_body">The chat is kept on this phone only, never in backups. Messages older than this are deleted now, and each time Ferb starts. Clear chat deletes it all.</string>
+    <string name="settings_chat_history_done">Done</string>
+    <string name="settings_keep_none">Don\'t keep</string>
+    <string name="settings_keep_day">Kept 1 day</string>
+    <string name="settings_keep_week">Kept 7 days</string>
+    <string name="settings_keep_month">Kept 30 days</string>
+    <string name="settings_keep_forever">Kept until you clear it</string>
+    <string name="assistant_not_done">Not done</string>
 </resources>

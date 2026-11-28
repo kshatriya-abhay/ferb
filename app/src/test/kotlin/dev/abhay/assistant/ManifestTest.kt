@@ -82,4 +82,23 @@ class ManifestTest {
         )
         assertThat(permissions).doesNotContain("android.permission.INTERNET")
     }
+
+    @Test
+    fun nothingOfFerbsGoesIntoABackupOrATransferToANewPhone() {
+        // allowBackup="false" stops cloud backup only: from Android 12, a device-to-device transfer
+        // copies an app's data unless its extraction rules exclude it (the kept chat, reminders, keys).
+        val app = elements("application").single()
+        assertThat(app.getAttributeNS(android, "allowBackup")).isEqualTo("false")
+        assertThat(app.getAttributeNS(android, "dataExtractionRules")).isEqualTo("@xml/data_extraction_rules")
+        val rules = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/xml/data_extraction_rules.xml"))
+        fun excluded(section: String): Set<String> {
+            val s = rules.getElementsByTagName(section).item(0) as Element
+            assertThat(s.getElementsByTagName("include").length).isEqualTo(0)
+            val ex = s.getElementsByTagName("exclude")
+            return (0 until ex.length).map { (ex.item(it) as Element).let { e -> e.getAttribute("domain") + ":" + e.getAttribute("path") } }.toSet()
+        }
+        val all = setOf("root:.", "file:.", "database:.", "sharedpref:.", "external:.", "device_root:.", "device_file:.", "device_database:.", "device_sharedpref:.")
+        assertThat(excluded("cloud-backup")).containsAtLeastElementsIn(all)
+        assertThat(excluded("device-transfer")).containsAtLeastElementsIn(all)
+    }
 }

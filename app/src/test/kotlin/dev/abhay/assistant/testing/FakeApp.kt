@@ -41,6 +41,10 @@ object FakeApp {
         set(app, "pipeline\$delegate", lazyOf(PipelineSettings(context)))
         set(app, "link\$delegate", lazyOf(FerbLink(context)))
         set(app, "nanoEars\$delegate", lazyOf(nano))
+        // The kept chat, in memory: a view model restores and saves it.
+        val keep = dev.abhay.assistant.chat.ChatKeep(context)
+        set(app, "chatKeep\$delegate", lazyOf(keep))
+        set(app, "chatLog\$delegate", lazyOf(dev.abhay.assistant.chat.ChatLog(MemoryChat(), keep = { keep.keep.value }, now = java.time.Instant::now)))
         set(app, "geminiFollow", AtomicBoolean(true))
         return app
     }
@@ -99,4 +103,11 @@ object FakeApp {
     fun set(target: Any, name: String, value: Any?) {
         target.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(target, value)
     }
+}
+
+/** A chat store in memory. */
+class MemoryChat(var records: List<dev.abhay.assistant.chat.ChatRecord> = emptyList()) : dev.abhay.assistant.chat.ChatStore {
+    override fun load() = records
+    override fun save(records: List<dev.abhay.assistant.chat.ChatRecord>) { this.records = records }
+    override fun clear() { records = emptyList() }
 }

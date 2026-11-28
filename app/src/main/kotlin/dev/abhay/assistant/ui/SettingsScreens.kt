@@ -13,6 +13,8 @@ import dev.abhay.assistant.onboarding.Tip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -177,6 +179,7 @@ fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenL
                 },
             ))
             Group(listOf(
+                { shapes -> ChatHistoryRow(settings, shapes) },
                 { shapes ->
                     SegmentedListItem(
                         onClick = onOpenPrivacy,
@@ -199,6 +202,46 @@ fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenL
             ))
         }
     }
+}
+
+/** How long the chat is kept, as a row; tapped, the choices, and what changing it deletes. */
+@Composable
+private fun ChatHistoryRow(settings: SettingsViewModel, shapes: ListItemShapes) {
+    val keep by settings.chatKeep.collectAsStateWithLifecycle()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    SegmentedListItem(
+        onClick = { choosing = true },
+        shapes = shapes,
+        leadingContent = { IconBadge(R.drawable.ic_sms) },
+        supportingContent = { Text(stringResource(keepLabel(keep))) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+    ) { Text(stringResource(R.string.settings_chat_history)) }
+    if (choosing) AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text(stringResource(R.string.settings_chat_history)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.settings_chat_history_body), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                dev.abhay.assistant.chat.Keep.entries.forEach { k ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .selectable(selected = k == keep, role = androidx.compose.ui.semantics.Role.RadioButton) { settings.setChatKeep(k); choosing = false }
+                        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = k == keep, onClick = null)
+                        Text(stringResource(keepLabel(k)), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.settings_chat_history_done)) } },
+    )
+}
+
+private fun keepLabel(keep: dev.abhay.assistant.chat.Keep) = when (keep) {
+    dev.abhay.assistant.chat.Keep.None -> R.string.settings_keep_none
+    dev.abhay.assistant.chat.Keep.Day -> R.string.settings_keep_day
+    dev.abhay.assistant.chat.Keep.Week -> R.string.settings_keep_week
+    dev.abhay.assistant.chat.Keep.Month -> R.string.settings_keep_month
+    dev.abhay.assistant.chat.Keep.Forever -> R.string.settings_keep_forever
 }
 
 /**

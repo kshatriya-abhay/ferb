@@ -82,6 +82,13 @@ class AssistantApp : Application() {
             foreground.inFront.filter { it }.collect { refreshLink() }
         }
     }
+    /** How long the chat is kept (Settings → Chat history). */
+    val chatKeep by lazy { dev.abhay.assistant.chat.ChatKeep(this) }
+    /** The kept chat: in the no-backup folder, so it's never in a backup or a transfer to a new phone either. */
+    val chatLog by lazy {
+        dev.abhay.assistant.chat.ChatLog(dev.abhay.assistant.chat.FileChatStore(java.io.File(noBackupFilesDir, "chat.json")),
+            keep = { chatKeep.keep.value }, now = java.time.Instant::now)
+    }
     val reminders by lazy { ReminderBook(FileReminderStore(java.io.File(filesDir, "reminders.json"))) { java.time.LocalDateTime.now() } }
     val alarms by lazy { ReminderAlarms(this) }
 

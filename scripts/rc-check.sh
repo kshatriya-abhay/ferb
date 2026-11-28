@@ -172,6 +172,16 @@ seed() { # data, through the app's own screens and requests
   ask "add eggs to my shopping list" "Added eggs to Shopping" || return 1
   ask "remind me to stretch tomorrow at 10am" "I'll remind you" || return 1
 }
+history() { # the chat kept through a cold start (none before 0.2.1)
+  [ "$VERSION" = 0.2 ] && return 0
+  cold || return 1
+  chat || return 1
+  ui has "add eggs to my shopping list" && ui has "Today" || { echo "The chat wasn't kept through a cold start"; return 1; }
+}
+clean() { # the first start after an upgrade from a Ferb that kept no chat: an empty one
+  chat || return 1
+  if ui has "Today" || ui has "add eggs to my shopping list"; then echo "A chat showed after the upgrade"; return 1; fi
+}
 kept() { # the data, after the upgrade
   chat || return 1
   ui tap "Notes" || { echo "No Notes on the chat (the notes folder was lost?)"; return 1; }
@@ -250,6 +260,7 @@ upgrade() {
   a logcat -b all -c
   a install -r "$RC_APK" >/dev/null || { echo "install -r failed"; return 1; }
   launch_all || return 1
+  clean || return 1
   kept || return 1
   screens
 }
@@ -259,6 +270,7 @@ fresh() {
   a install "$RC_APK" >/dev/null || { echo "Couldn't install"; return 1; }
   cold || return 1
   seed || return 1
+  history || return 1
   launch_all || return 1
   screens
 }

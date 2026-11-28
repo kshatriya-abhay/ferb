@@ -106,6 +106,8 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
          * it couldn't plan one. Needle 3's reasoning has dates of its own, which Ferb doesn't use.
          */
         val heldBack: List<String?> = emptyList(),
+        /** When it was asked, epoch ms: the time on the request, and its day in the chat. */
+        val at: Long = System.currentTimeMillis(),
     )
 
     data class UiState(
@@ -113,6 +115,8 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
         val busy: Boolean = false,
         /** Oldest first, like a chat. */
         val history: List<Exchange> = emptyList(),
+        /** The chat kept from before this process, oldest first, above [history]: records only, nothing in them runs. */
+        val past: List<dev.abhay.assistant.chat.ChatRecord> = emptyList(),
         /** The request sent and not answered yet, shown at once with a "thinking" bubble. */
         val pending: String? = null,
         /** What the thinking bubble says, when it's more than thinking (waiting for the computer). */
@@ -206,6 +210,7 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
+        ChatSession.keep(assistant.chatLog)
         // Loads the model on first use in this process. Each request then gets the tools it
         // mentions (ToolRouter), so saving other tools needs no reload here.
         viewModelScope.launch {
@@ -716,7 +721,7 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
         e.copy(calls = e.calls.map { if (it.status == Status.Waiting) it.copy(status = Status.Skipped) else it })
     }
 
-    fun clearHistory() = _state.update { it.copy(history = emptyList()) }
+    fun clearHistory() = _state.update { it.copy(history = emptyList(), past = emptyList()) }
 
     /** Makes [tree], picked by the user, the notes folder (kept across restarts). */
     fun pickNotesFolder(tree: android.net.Uri) = assistant.notes.pick(tree)

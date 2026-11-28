@@ -69,6 +69,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     val saved: StateFlow<Map<String, ToolConfig>> = settings.configs
 
+    /** How long the chat is kept (Settings → Chat history). */
+    val chatKeep: StateFlow<dev.abhay.assistant.chat.Keep> = app.chatKeep.keep
+
+    /** Keeps the chat for [keep] from now: what's older is deleted at once, from the chat and its file. */
+    fun setChatKeep(keep: dev.abhay.assistant.chat.Keep) {
+        app.chatKeep.set(keep)
+        ChatSession.keepChanged(keep, java.time.Instant.now())
+        val records = ChatSession.state.value.records()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.chatLog.save(records) }
+    }
+
     /** The one-time tips (a tool's page has one), and "Show tips again". */
     val onboarding = app.onboarding
 

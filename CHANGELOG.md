@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The chat is kept between launches, on the phone only: 7 days unless you change it in Settings → Chat history (Don't keep, 1 day, 7 days, 30 days, or until you clear it). Each request shows its time, and each day starts under its date. A reply from an earlier launch is a record: its buttons are gone, and anything it hadn't done shows as not done.
+- Nothing of Ferb's goes into a backup or a transfer to a new phone; before, a phone-to-phone transfer could copy Ferb's data.
 - TalkBack names the Reminders tab's "New reminder" button; it was an unnamed button before.
 
 ## 0.2
