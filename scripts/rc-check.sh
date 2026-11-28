@@ -129,7 +129,10 @@ setup() { # setup's pages, as a first start shows them: the model, the tools, th
   ui wait "Start" || { echo "No setup on a first start"; return 1; }
   ui tap "Start"
   ui tap "Needle + Whistle" || { echo "No model choice in setup"; return 1; }
-  ui tap "Next"; ui tap "Next"
+  ui tap "Next"
+  # From 0.2.1, the notes folder's page (folder() picks one later, in Providers).
+  if ui has "Pick folder"; then ui tap "Not now"; fi
+  ui tap "Next"
   ui tap "Done" || { echo "No Done on setup's last page"; return 1; }
   ui wait "Ask me to do something" || { echo "No chat after setup"; return 1; }
 }

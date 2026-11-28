@@ -80,6 +80,10 @@ internal object PageText {
     val PERMISSION_REMOVED = R.string.onboarding_permission_removed
     val NO_FOLDER = R.string.onboarding_no_folder
     val ASSISTANT_TITLE = R.string.onboarding_assistant_title
+    val FOLDER_TITLE = R.string.onboarding_folder_title
+    val FOLDER_BODY = R.string.onboarding_folder_body
+    val PICK_FOLDER = R.string.onboarding_pick_folder
+    val NOT_NOW = R.string.onboarding_not_now
     val START = R.string.onboarding_start
     val SKIP = R.string.onboarding_skip
     val NEXT = R.string.onboarding_next
@@ -122,19 +126,23 @@ internal fun OnboardingFlow(
     onOpenTools: () -> Unit = {},
     toolRows: @Composable () -> Unit = {},
     pageState: MutableState<Page> = rememberSaveable { mutableStateOf(Page.Welcome) },
+    folderName: String? = null,
+    onPickFolder: (() -> Unit)? = null,
 ) {
     var page by pageState
-    // The pages as at the start: the assistant page stays once Ferb is made the assistant from it, to say so.
+    // The pages as at the start: the assistant page stays once Ferb is made the assistant from it,
+    // to say so, and the folder's once one is picked there. Without [onPickFolder], no folder page.
     val heldAtStart by rememberSaveable { mutableStateOf(assistantHeld) }
-    val pages = Page.shown(heldAtStart)
+    val folderAtStart by rememberSaveable { mutableStateOf(onPickFolder == null || folderName != null) }
+    val pages = Page.shown(heldAtStart, folderAtStart)
     // Gemini Nano picked and still to download: the button says Download, starts it and moves on.
     val download = page == Page.Model && model == ModelChoice.Gemini && can.geminiHere && gemini.needsSetUp
     fun next() {
         if (page == Page.Model) model?.let(onKeepModel)
         if (download) onSetUpGemini()
-        Page.next(page, heldAtStart)?.let { page = it } ?: onDone()
+        Page.next(page, heldAtStart, folderAtStart)?.let { page = it } ?: onDone()
     }
-    Page.previous(page, heldAtStart)?.let { previous -> BackHandler { page = previous } }
+    Page.previous(page, heldAtStart, folderAtStart)?.let { previous -> BackHandler { page = previous } }
     val motion = MaterialTheme.motionScheme
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -155,6 +163,19 @@ internal fun OnboardingFlow(
                             PageHeader(stringResource(PageText.MODEL_TITLE))
                             ModelOptions(model, can, onModel, gemini, onSetUpGemini, onCheckGemini, onOpenLink,
                                 showReady = true, watch = geminiWatch, brief = true)
+                        }
+                        // One line, the user's call (2026-11-29): lists need the folder, the only Lists provider.
+                        Page.Folder -> {
+                            PageHeader(stringResource(PageText.FOLDER_TITLE))
+                            Text(stringResource(PageText.FOLDER_BODY), Modifier.padding(horizontal = 32.dp),
+                                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (folderName != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Text(folderName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                }
+                                FilledTonalButton(onClick = { onPickFolder?.invoke() }) { Text(stringResource(PageText.PICK_FOLDER)) }
+                            }
                         }
                         Page.Tools -> {
                             PageHeader(stringResource(PageText.TOOLS_TITLE))
@@ -180,12 +201,14 @@ internal fun OnboardingFlow(
             Dots(pages, page)
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The pages as at the start, as the back gesture reads them (review P2-149).
-                Page.previous(page, heldAtStart)?.let { previous ->
+                Page.previous(page, heldAtStart, folderAtStart)?.let { previous ->
                     OutlinedButton(onClick = { page = previous }, Modifier.height(56.dp)) { Text(stringResource(PageText.BACK)) }
                 }
                 Button(onClick = ::next, Modifier.weight(1f).height(56.dp), contentPadding = ButtonDefaults.MediumContentPadding) {
                     Text(when {
                         page == Page.Welcome -> stringResource(PageText.START)
+                        // The folder's page without one picked: on to the tools without it (Skip, top right, ends setup).
+                        page == Page.Folder && folderName == null -> stringResource(PageText.NOT_NOW)
                         download -> stringResource(PageText.DOWNLOAD)
                         page == pages.last() -> stringResource(PageText.DONE)
                         else -> stringResource(PageText.NEXT)
@@ -380,6 +403,9 @@ private fun SetupPages(settings: SettingsViewModel, onDone: () -> Unit, page: Mu
         held = assistantHeld(context)
         onPauseOrDispose { }
     }
+    // The notes folder: its page only while none is picked (an upgrade's user with one isn't asked).
+    var folder by remember { mutableStateOf(settings.notes.folderName().takeIf { settings.notes.ready }) }
+    val pickFolder = rememberFolderPick(settings.notes) { folder = settings.notes.folderName() }
     OnboardingFlow(
         model = chosen.model ?: if (chosen.custom) null else ModelChoice.default(can),
         can = can,
@@ -397,5 +423,7 @@ private fun SetupPages(settings: SettingsViewModel, onDone: () -> Unit, page: Mu
         onOpenTools = onOpenTools,
         toolRows = { SetupTools(settings) },
         pageState = page,
+        folderName = folder,
+        onPickFolder = pickFolder,
     )
 }

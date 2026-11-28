@@ -55,6 +55,10 @@
     <string name="settings_s_of_s_on">%1$s of %2$s on</string>
     <string name="settings_tools">Tools</string>
     <string name="settings_providers">Providers</string>
+    <string name="onboarding_folder_title">Notes folder</string>
+    <string name="onboarding_folder_body">Lists and Markdown notes are files in a folder of your Obsidian vault. Pick it now, or later in Settings → Providers.</string>
+    <string name="onboarding_pick_folder">Pick folder</string>
+    <string name="onboarding_not_now">Not now</string>
     <string name="settings_providers_summary">Clock, notes, lists and calendar</string>
     <string name="settings_the_bench_s_requests">The bench\'s requests</string>
     <string name="settings_bench_debug">Bench (debug)</string>

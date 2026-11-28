@@ -82,27 +82,29 @@ class Onboarding(private val load: () -> OnboardingState, private val store: (On
 
 /**
  * The first launch's pages, in order: what Ferb is, the model (the recommended one picked), the
- * tools that need setup, set up in place ([SetupGroup]; a link to Settings → Tools), then making Ferb the
+ * notes folder (lists and Markdown notes are files in it; left out once one is picked), the tools
+ * that need setup, set up in place ([SetupGroup]; a link to Settings → Tools), then making Ferb the
  * phone's assistant (left out once it is). Every page can be skipped; Settings → Run setup again
  * shows them again.
  */
 enum class Page {
-    Welcome, Model, Tools, Assistant;
+    Welcome, Model, Folder, Tools, Assistant;
 
     companion object {
-        /** The pages to show: [Assistant] only while Ferb isn't the phone's assistant yet. */
-        fun shown(assistantHeld: Boolean): List<Page> = entries.filter { it != Assistant || !assistantHeld }
+        /** The pages to show: [Folder] only while no notes folder is picked, [Assistant] only while Ferb isn't the phone's assistant yet. */
+        fun shown(assistantHeld: Boolean, folderPicked: Boolean): List<Page> =
+            entries.filter { (it != Assistant || !assistantHeld) && (it != Folder || !folderPicked) }
 
         /**
          * The page after [page], or null at the end (the chat). A page no longer shown (Ferb made
          * the assistant from its own page) is the end too.
          */
-        fun next(page: Page, assistantHeld: Boolean): Page? = shown(assistantHeld).let { pages ->
+        fun next(page: Page, assistantHeld: Boolean, folderPicked: Boolean): Page? = shown(assistantHeld, folderPicked).let { pages ->
             pages.indexOf(page).takeIf { it >= 0 }?.let { pages.getOrNull(it + 1) }
         }
 
         /** The page before [page], or null at the first (back leaves the app, as on any first screen). */
-        fun previous(page: Page, assistantHeld: Boolean): Page? = shown(assistantHeld).let { pages ->
+        fun previous(page: Page, assistantHeld: Boolean, folderPicked: Boolean): Page? = shown(assistantHeld, folderPicked).let { pages ->
             pages.indexOf(page).takeIf { it >= 0 }?.let { pages.getOrNull(it - 1) } ?: pages.last().takeIf { page !in pages && page == Assistant }
         }
     }

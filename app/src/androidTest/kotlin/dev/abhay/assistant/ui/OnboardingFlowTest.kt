@@ -270,4 +270,41 @@ class OnboardingFlowTest {
         val packages = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
         assertThat(intents.any { packages.resolveActivity(it, 0) != null }).isTrue()
     }
+
+    @Test
+    fun theFolderPageOffersPickAndSkipAndIsntShownWithAFolder() {
+        var folder by mutableStateOf<String?>(null)
+        var picks = 0
+        compose.setContent {
+            OnboardingFlow(ModelChoice.default(gemini), gemini, GeminiSetup(Part.Ready, Part.Ready), assistantHeld = true,
+                onModel = {}, onSetUpGemini = {}, onOpenAssistantSettings = {}, onDone = { done++ },
+                folderName = folder, onPickFolder = { picks++; folder = "Ferb" })
+        }
+        compose.onNodeWithText(str(PageText.START)).performClick()
+        compose.onNodeWithText(str(PageText.NEXT)).performClick()
+        compose.onNodeWithText(str(PageText.FOLDER_TITLE)).assertExists()
+        compose.onNodeWithText(str(PageText.FOLDER_BODY)).assertExists()
+        // Not picked: "Not now" goes on without it; Skip (top right) still ends setup.
+        compose.onNodeWithText(str(PageText.NOT_NOW)).assertExists()
+        compose.onNodeWithText(str(PageText.SKIP)).assertExists()
+        compose.onNodeWithText(str(PageText.PICK_FOLDER)).performClick()
+        assertThat(picks).isEqualTo(1)
+        // Picked: its name, and Next.
+        compose.onNodeWithText("Ferb").assertExists()
+        compose.onNodeWithText(str(PageText.NEXT)).performClick()
+        compose.onNodeWithText(str(PageText.TOOLS_TITLE)).assertExists()
+    }
+
+    @Test
+    fun aFolderPickedBeforeSetupSkipsItsPage() {
+        compose.setContent {
+            OnboardingFlow(ModelChoice.default(gemini), gemini, GeminiSetup(Part.Ready, Part.Ready), assistantHeld = true,
+                onModel = {}, onSetUpGemini = {}, onOpenAssistantSettings = {}, onDone = { done++ },
+                folderName = "Ferb", onPickFolder = {})
+        }
+        compose.onNodeWithText(str(PageText.START)).performClick()
+        compose.onNodeWithText(str(PageText.NEXT)).performClick()
+        compose.onNodeWithText(str(PageText.TOOLS_TITLE)).assertExists()
+        compose.onAllNodesWithText(str(PageText.FOLDER_TITLE)).assertCountEquals(0)
+    }
 }
