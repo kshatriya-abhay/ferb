@@ -46,11 +46,26 @@ Follow the code principles of [pstack](https://github.com/cursor/plugins/tree/ma
 
 ## This project's rules
 
-The project's own rules come first, and aren't repeated here:
-- [README.md](README.md): what Ferb is, and Build from source.
-- [docs/development.md](docs/development.md): the tasks, the test tiers (unit and contract tests after every change; model evaluations only for tuning the tools), the test emulator, and the release steps, including the release-candidate check.
-- [docs/how-it-works.md](docs/how-it-works.md): how a request becomes a tool call.
-- [PRIVACY.md](PRIVACY.md): what may leave the phone. Ferb has no INTERNET permission and must never get one (`mise run check-offline`).
-- [CHANGELOG.md](CHANGELOG.md): every release's notes.
+These come first where they and the principles above differ.
 
-Work on Gemini Nano previews (AICore beta or experimental builds) stays out of this repository.
+A private Android assistant: requests go to Cactus's Needle 3, bundled in the APK and run on the phone through the prebuilt Needle engine; the app runs the tool calls it returns. The app has no INTERNET permission, and must never get one (`mise run check-offline`). Phase 1 is a normal app with a text box and configurable tools; voice and the assistant role come later. Work on Gemini Nano previews (AICore beta or experimental builds) stays out of this repository.
+
+### Tools
+When adding or changing a tool's schema or default keywords (`Tool.keywords`), run `mise run tool-check` (and `tool-check default`) and add requests for it to `tool-check/requests.txt`, including near misses. These are model evaluations, the third tier in Testing: run them for changes like these, not per change. Requests are routed to the tools whose keywords they contain (`ToolRouter`; users can change each tool's), so a tool's keywords decide whether Needle 3 ever sees it. Set its default bar from the per-tool table the scorer prints. Needle 3's choices depend heavily on the descriptions; keep what was learned in comments next to the schema.
+
+### Testing
+- After every change, run `mise run test`: unit and contract tests, about 11 s, with no model, server or phone. Add unit tests at the component that changed.
+- Contract tests replay Ferb Link's example requests and results (`app/src/test/resources/ferb-link-contract/v1`). When Ferb Link changes them, run `mise run link:contract-sync`.
+- Model evaluations (`mise run tool-check`, `mise run bench`, `tool-check/laptop.py`) are only for tuning the tool config (see Tools), not per change.
+- The smoke test in `docs/development.md` (Testing) is run by hand on the phone, only before a release.
+- Build with `./gradlew --no-daemon`, as the mise tasks do. Never run `./gradlew --stop`: it stops Ferb Link's builds too.
+
+### Credits
+When adding a model, library or tool, credit it in the same commit: in the Credits section of `README.md` if the app ships it, otherwise in `docs/development.md` (Credits: tools for tuning, not shipped).
+
+### Docs
+- [README.md](README.md): what Ferb is, and Build from source.
+- [docs/development.md](docs/development.md): the tasks, the test emulator, and the release steps, including the release-candidate check.
+- [docs/how-it-works.md](docs/how-it-works.md): how a request becomes a tool call.
+- [PRIVACY.md](PRIVACY.md): what may leave the phone. A change must keep it true.
+- [CHANGELOG.md](CHANGELOG.md): every release's notes.
