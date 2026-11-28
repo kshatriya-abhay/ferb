@@ -7,14 +7,13 @@ import org.json.JSONObject
 
 /**
  * How one tool is set up: whether it's on, whether its calls always ask first, the confidence from
- * which they run without asking, the tool's own options (by [ToolOption.key]), and the [keywords]
- * that send a request to it ([Tool.keywords] until the user changes them).
+ * which they run without asking, and the [keywords] that send a request to it ([Tool.keywords]
+ * until the user changes them). Which app does its work is the provider's (Settings → Providers).
  */
 data class ToolConfig(
     val enabled: Boolean,
     val alwaysConfirm: Boolean,
     val runFrom: Double,
-    val options: Map<String, String> = emptyMap(),
     val keywords: List<String> = emptyList(),
     /** [Tool.ruledOutBy]: not saved, always the tool's. */
     val ruledOutBy: String? = null,
@@ -25,13 +24,9 @@ data class ToolConfig(
     /** Whether [request] contains one of the [keywords]. */
     fun mentionedIn(request: String): Boolean = cues?.containsMatchIn(request) == true
 
-    /** The chosen value of [option], or its default if none (or an unknown one) is saved. */
-    fun choice(option: ToolOption.Choice): String =
-        options[option.key]?.takeIf { value -> option.items.any { it.id == value } } ?: option.default
 
     /**
-     * Only what differs from [tool]'s defaults (on or off, always asking, the bar, keywords, each
-     * option), so a later change of a default reaches every value the user left alone (review P2-87).
+     * Only what differs from [tool]'s defaults (on or off, always asking, the bar, keywords), so a later change of a default reaches every value the user left alone (review P2-87).
      */
     fun toJson(tool: Tool): String {
         val defaults = defaults(tool)
@@ -41,7 +36,6 @@ data class ToolConfig(
             .apply { if (alwaysConfirm != defaults.alwaysConfirm) put("always_confirm", alwaysConfirm) }
             .apply { if (runFrom != tool.defaultRunFrom) put("run_from", runFrom) }
             .apply { if (keywords != tool.keywords) put("keywords", JSONArray(keywords)) }
-            .put("options", JSONObject(options.filter { (key, value) -> defaults.options[key] != value } as Map<*, *>))
             .toString()
     }
 
@@ -50,22 +44,23 @@ data class ToolConfig(
             enabled = tool.onByDefault,
             alwaysConfirm = tool.confirmByDefault,
             runFrom = tool.defaultRunFrom,
-            options = tool.options.associate { it.key to it.default },
             keywords = tool.keywords,
             ruledOutBy = tool.ruledOutBy,
         )
 
-        /** Reads [json] for [tool]; anything missing or unreadable falls back to the tool's default. */
+        /**
+         * Reads [json] for [tool]; anything missing or unreadable falls back to the tool's default.
+         * Until 0.2.x a save held "options" (which clock, where notes go, which calendar): now the
+         * providers' ([dev.abhay.assistant.providers.ProviderSettings] carries them over), unread here.
+         */
         fun fromJson(json: String, tool: Tool): ToolConfig {
             val fallback = defaults(tool)
             val o = runCatching { JSONObject(json) }.getOrNull() ?: return fallback
-            val options = o.optJSONObject("options")
             return ToolConfig(
                 enabled = o.optBoolean("enabled", fallback.enabled),
                 alwaysConfirm = o.optBoolean("always_confirm", fallback.alwaysConfirm),
                 runFrom = o.optDouble("run_from", fallback.runFrom).takeIf { !it.isNaN() && (o.has("v") || it != OLD_DEFAULT) }
                     ?.coerceIn(MIN_RUN_FROM, MAX_RUN_FROM) ?: fallback.runFrom,
-                options = fallback.options + (options?.keys()?.asSequence()?.associateWith { options.getString(it) } ?: emptyMap()),
                 // An empty saved list is the user's choice (no keywords), not a missing one.
                 keywords = o.optJSONArray("keywords")?.let { words -> (0 until words.length()).mapNotNull { Keywords.clean(words.optString(it)) }.distinct() }
                     ?: fallback.keywords,
@@ -94,51 +89,6 @@ data class ToolConfig(
  * router, the verdict and the view model alike ([ToolSettings] keeps every tool's, so this is rare).
  */
 fun Map<String, ToolConfig>.of(tool: Tool): ToolConfig = this[tool.name] ?: ToolConfig.defaults(tool)
-
-/** A setting of one tool's own, beyond the ones every tool has. */
-sealed interface ToolOption {
-    val key: String
-    val title: String
-    val default: String
-
-    /** One of several [items], e.g. which clock app alarms go to. */
-    data class Choice(
-        override val key: String,
-        override val title: String,
-        val items: List<Item>,
-        override val default: String,
-        /** Shown under the choices, e.g. that more are coming. */
-        val note: String? = null,
-    ) : ToolOption {
-        /** [needsObsidian]: offered only with Obsidian installed (Markdown notes open there). */
-        data class Item(val id: String, val label: String, val description: String, val needsObsidian: Boolean = false)
-    }
-
-    /** The notes folder in the user's vault ([dev.abhay.assistant.notes.SafNotes]), picked once and kept outside the tools' draft. */
-    data class NotesFolder(override val key: String, override val title: String) : ToolOption {
-        override val default = ""
-    }
-
-    /** One of the phone's calendars that can take events, listed when the page opens; [default] "" is the account's own ([CalendarBook.target]). */
-    data class Calendar(override val key: String, override val title: String) : ToolOption {
-        override val default = ""
-    }
-}
-
-/** Where alarms and timers go. One provider today; the choice is there so others can be added. */
-object ClockProviders {
-    const val SYSTEM_CLOCK = "system_clock"
-
-    val option = ToolOption.Choice(
-        key = "clock",
-        title = "Clock",
-        items = listOf(
-            ToolOption.Choice.Item(SYSTEM_CLOCK, "Clock app", "Change or delete them there"),
-        ),
-        default = SYSTEM_CLOCK,
-        note = "More clocks coming later.",
-    )
-}
 
 /**
  * Whether a reply runs without asking: never if any tool it calls is set to always confirm, isn't

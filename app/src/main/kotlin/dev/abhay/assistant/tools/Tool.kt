@@ -137,8 +137,14 @@ abstract class Tool(
     /** Android permissions it needs (e.g. to read contacts), asked for when it's turned on. */
     open val permissions: List<String> = emptyList()
 
-    /** Settings of this tool's own, on its settings page, beyond the ones every tool has. */
-    open val options: List<ToolOption> = emptyList()
+    /**
+     * What its provider must be able to do (Settings → Providers), all in one domain: the clock for
+     * alarms, notes for notes. None for tools that use Android itself (torch, volume).
+     */
+    open val needs: Set<dev.abhay.assistant.providers.Capability> = emptySet()
+
+    /** The domain whose provider does its work, or null. */
+    val domain: dev.abhay.assistant.providers.Domain? get() = needs.firstOrNull()?.domain
 
     /**
      * Words and phrases a request for this tool would contain ("torch", "flashlight"…), until the
@@ -184,14 +190,17 @@ abstract class Tool(
 
 /**
  * What [Tool.prepare] can look things up in: the phone's apps, contacts and calendar (each read
- * on lookup), the time [now], and the tool's own [options] ([ToolConfig.options]).
+ * on lookup), the time [now], and the [provider] chosen for the tool's domain (Settings → Providers).
  */
 data class PrepareEnv(
     val apps: InstalledApps = InstalledApps { emptyList() },
     val contacts: ContactBook = ContactBook.NONE,
     val calendar: CalendarBook = CalendarBook.NONE,
     val now: ZonedDateTime = ZonedDateTime.now(),
-    val options: Map<String, String> = emptyMap(),
+    /** The app that does the tool's work ([Providers.provider]); null in tests that don't say, or for tools that need none. */
+    val provider: dev.abhay.assistant.providers.Provider? = null,
+    /** The calendar new events go to, chosen in Providers; "" the account's own ([CalendarBook.target]). */
+    val calendarChoice: String = "",
     /** The notes folder (Notes, lists, reminders with a note); not ready until the user picks one. */
     val notes: NoteStore = NoNotes,
     /** Ferb's reminders, and what to do after one is added or removed (schedule them again). */

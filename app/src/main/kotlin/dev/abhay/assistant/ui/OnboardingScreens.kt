@@ -62,6 +62,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import dev.abhay.assistant.onboarding.RowState
 import dev.abhay.assistant.onboarding.SetupGroup
+import dev.abhay.assistant.providers.Fix
+import dev.abhay.assistant.providers.ProviderFacts
 import dev.abhay.assistant.onboarding.Page
 import dev.abhay.assistant.pipeline.Abilities
 import dev.abhay.assistant.pipeline.ModelChoice
@@ -253,7 +255,7 @@ internal fun openAssistantSettings(context: Context) {
  * ("Not allowed"); else a [RowState.Missing] row's permission was taken back since ("Permission
  * removed: Allow"). [askAgain]: Android will still show its dialog; if not, the row opens settings.
  */
-internal data class SetupRow(val group: SetupGroup, val state: RowState, val refused: Boolean = false, val askAgain: Boolean = true) {
+internal data class SetupRow(val group: SetupGroup, val state: RowState, val refused: Boolean = false, val askAgain: Boolean = true, val noFolder: Boolean = false) {
     val on get() = state == RowState.On
 }
 
@@ -269,7 +271,7 @@ internal fun SetupToolRows(rows: List<SetupRow>, onToggle: (SetupGroup, Boolean)
             val why = when {
                 !missing -> null
                 row.refused -> stringResource(PageText.NOT_ALLOWED)
-                row.group.needsFolder -> stringResource(PageText.NO_FOLDER)
+                row.noFolder -> stringResource(PageText.NO_FOLDER)
                 else -> stringResource(PageText.PERMISSION_REMOVED)
             }
             SegmentedListItem(
@@ -297,10 +299,15 @@ private fun SetupTools(settings: SettingsViewModel) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val saved by settings.saved.collectAsStateWithLifecycle()
+    val choice by settings.providers.collectAsStateWithLifecycle()
     var looked by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         looked++
         onPauseOrDispose { }
+    }
+    // What the providers lack (the notes folder, for Lists), read off the main thread each time it looks.
+    val facts by androidx.compose.runtime.produceState(ProviderFacts(folder = settings.notes.ready), looked) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { settings.facts() }
     }
     var refused by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
@@ -319,15 +326,16 @@ private fun SetupTools(settings: SettingsViewModel) {
         val missing = group.permissions.filterNot(::granted)
         SetupRow(
             group,
-            group.state(saved, ::granted, settings.notes.ready),
+            group.state(saved, ::granted, choice, facts),
             refused = group.name in refused && missing.isNotEmpty(),
             askAgain = activity == null || missing.any { activity.shouldShowRequestPermissionRationale(it) },
+            noFolder = group.blocker(choice, facts)?.fix == Fix.PickFolder,
         )
     }
     SetupToolRows(rows, onToggle = { group, on ->
         when {
             !on -> settings.setEnabled(group.tools.map { it.name }, false)
-            group.needsFolder && !settings.notes.ready -> pick()
+            group.blocker(choice, facts)?.fix == Fix.PickFolder -> pick()
             else -> { pending = group.name; ask(group.permissions) }
         }
     }, onOpenAppSettings = { openAppSettings(context) })
@@ -349,9 +357,10 @@ fun Onboarding(settings: SettingsViewModel, onDone: () -> Unit) {
         @Suppress("NAME_SHADOWING") val back = { stack = stack.popped(screen) }
         when (screen) {
             Screen.Page.Tools -> ToolsScreen(settings, onOpenTool = { open(Screen.Tool(it)) }, onBack = back)
+            Screen.Page.Providers -> ProvidersScreen(settings, onBack = back)
             is Screen.Keywords -> KeywordsScreen(settings, screen.name, onBack = back)
             is Screen.Tool -> ToolConfigScreen(settings, screen.name, onOpenKeywords = { open(Screen.Keywords(screen.name)) },
-                onTry = null, onBack = back)
+                onTry = null, onOpenProviders = { open(Screen.Page.Providers) }, onBack = back)
             // Setup's own pages; the chat's screens aren't on this stack.
             is Screen.Page -> SetupPages(settings, onDone, page, onOpenTools = { open(Screen.Page.Tools) })
         }

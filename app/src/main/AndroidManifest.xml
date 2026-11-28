@@ -38,7 +38,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- open_app: see the launchable apps, to find one by name (package visibility).
-         create_note: see the notes apps that take a note from another app. -->
+         create_note: see the notes apps that take a note from another app.
+         Providers: see the clock apps, and which of them show their alarms. -->
     <queries>
         <!-- Obsidian, to open notes there (obsidian://open links): visibility only, no permission. -->
         <intent>
@@ -48,6 +49,12 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
         <intent>
             <action android:name="com.google.android.gms.actions.CREATE_NOTE" />

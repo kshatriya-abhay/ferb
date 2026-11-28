@@ -22,8 +22,7 @@ class ToolConfigTest {
 
     @Test
     fun configsSurviveTheirJson() {
-        val config = ToolConfig(enabled = true, alwaysConfirm = true, runFrom = 0.55, options = mapOf("clock" to ClockProviders.SYSTEM_CLOCK),
-            keywords = listOf("alarm", "rise and shine"))
+        val config = ToolConfig(enabled = true, alwaysConfirm = true, runFrom = 0.55, keywords = listOf("alarm", "rise and shine"))
         assertThat(ToolConfig.fromJson(config.toJson(SetAlarm), SetAlarm)).isEqualTo(config)
     }
 
@@ -68,19 +67,6 @@ class ToolConfigTest {
         val partial = ToolConfig.fromJson("""{"enabled": false, "run_from": 7}""", SetAlarm)
         assertThat(partial.enabled).isFalse()
         assertThat(partial.runFrom).isEqualTo(ToolConfig.MAX_RUN_FROM) // clamped
-        assertThat(partial.choice(ClockProviders.option)).isEqualTo(ClockProviders.SYSTEM_CLOCK)
-    }
-
-    @Test
-    fun anUnknownChoiceMeansTheDefault() {
-        val config = ToolConfig.defaults(SetAlarm).copy(options = mapOf("clock" to "gone_provider"))
-        assertThat(config.choice(ClockProviders.option)).isEqualTo(ClockProviders.SYSTEM_CLOCK)
-    }
-
-    @Test
-    fun clockToolsOfferTheClockChoice() {
-        listOf(SetAlarm, SetTimer, ShowAlarms).forEach { assertThat(it.options).containsExactly(ClockProviders.option) }
-        assertThat(Flashlight.options).isEmpty()
     }
 
     @Test

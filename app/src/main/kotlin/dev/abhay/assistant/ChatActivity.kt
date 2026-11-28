@@ -46,6 +46,7 @@ import dev.abhay.assistant.ui.SettingsScreen
 import dev.abhay.assistant.ui.SettingsViewModel
 import dev.abhay.assistant.ui.ToolConfigScreen
 import dev.abhay.assistant.ui.ToolsScreen
+import dev.abhay.assistant.ui.ProvidersScreen
 import dev.abhay.assistant.ui.Onboarding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -140,7 +141,7 @@ class ChatActivity : ComponentActivity() {
                             // The page beneath becomes the Reminders tab, so Save or Back lands there.
                             onNewReminder = { stack = stack.dropLast(1) + Page.Reminders + Page.NewReminder })
                         Page.NewReminder -> NewReminderScreen(viewModel, onDone = back)
-                        Page.Settings -> SettingsScreen(settings, onOpenTools = { open(Page.Tools) }, onOpenLink = { open(Page.Link) }, onOpenAdvanced = { open(Page.Advanced) }, onOpenBench = { open(Page.Bench) }, onOpenLicences = { open(Page.Licences) }, onOpenPrivacy = { open(Page.Privacy) }, onBack = back)
+                        Page.Settings -> SettingsScreen(settings, onOpenTools = { open(Page.Tools) }, onOpenLink = { open(Page.Link) }, onOpenProviders = { open(Page.Providers) }, onOpenAdvanced = { open(Page.Advanced) }, onOpenBench = { open(Page.Bench) }, onOpenLicences = { open(Page.Licences) }, onOpenPrivacy = { open(Page.Privacy) }, onBack = back)
                         Page.Licences -> LicencesScreen(onBack = back)
                         Page.Privacy -> PrivacyScreen(onBack = back)
                         Page.Advanced -> AdvancedScreen(settings, onOpenGemini = { open(Page.Gemini) }, onBack = back)
@@ -148,12 +149,13 @@ class ChatActivity : ComponentActivity() {
                         Page.Bench -> DebugBench.Screen(onBack = back)
                         Page.Link -> LinkScreen(settings, onBack = back)
                         Page.Tools -> ToolsScreen(settings, onOpenTool = { open(Screen.Tool(it)) }, onBack = back)
+                        Page.Providers -> ProvidersScreen(settings, onBack = back)
                         is Screen.Keywords -> KeywordsScreen(settings, screen.name, onBack = back)
                         // "Try it" on a tool's page: back to the chat, and send the example.
                         is Screen.Tool -> ToolConfigScreen(settings, screen.name, onOpenKeywords = { open(Screen.Keywords(screen.name)) }, onTry = { example ->
                             stack = listOf(Page.Assistant)
                             viewModel.send(example)
-                        }, onBack = back)
+                        }, onOpenProviders = { open(Page.Providers) }, onBack = back)
                     }
                 }
                 }

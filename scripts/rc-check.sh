@@ -139,12 +139,19 @@ tool_on() { # NAME: turns the tool on in Settings → Tools, unless it's on (the
   ui tap "Use this tool"
   ui has "Unsaved changes" && ui tap "Save"
 }
-folder() { # the notes folder, through the Notes tool's page and Android's picker
-  tool_on Notes || return 1
-  ui tap "Pick" || ui tap "Change" || { echo "No folder row on the Notes tool's page"; return 1; }
-  if ! ui wait "USE THIS FOLDER"; then
-    # The tool was on already, and the tap turned it off: on again, then pick.
-    a shell input keyevent KEYCODE_BACK; sleep 1; tool_on Notes; ui tap "Pick" || true
+folder() { # the notes folder and Android's picker: in Settings → Providers from 0.2.1, on the Notes tool's page before
+  chat || return 1
+  ui tap "Settings" || { echo "No Settings"; return 1; }
+  if ui tap "Providers"; then
+    ui tap "Pick" || ui tap "Change" || { echo "No folder row in Settings → Providers"; return 1; }
+    ui wait "USE THIS FOLDER" || { echo "No folder picker from Providers"; return 1; }
+  else
+    tool_on Notes || return 1
+    ui tap "Pick" || ui tap "Change" || { echo "No folder row on the Notes tool's page"; return 1; }
+    if ! ui wait "USE THIS FOLDER"; then
+      # The tool was on already, and the tap turned it off: on again, then pick.
+      a shell input keyevent KEYCODE_BACK; sleep 1; tool_on Notes; ui tap "Pick" || true
+    fi
   fi
   ui tap "Documents" && ui tap "$FOLDER" && ui tap "USE THIS FOLDER" && ui tap "ALLOW" ||
     { echo "Couldn't pick the notes folder"; return 1; }
@@ -210,6 +217,7 @@ new_reminder() {
 # Each screen from a cold start, with the saved state in place: TAPS…, then the text it must show.
 SCREENS=(
   "Settings|Tools"
+  "Settings Providers|Notes folder"
   "Settings Tools|Alarms"
   "Settings Tools Reminders|Use this tool"
   "Settings Tools Reminders Keywords|remind me"

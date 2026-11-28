@@ -23,6 +23,11 @@ import kotlinx.coroutines.launch
 class AssistantApp : Application() {
     val engine by lazy { AssistantEngine(this) }
     val toolSettings by lazy { ToolSettings(this) }
+    /** The providers chosen (Settings → Providers), and what's on the phone, read each time it's asked. */
+    val providers by lazy { dev.abhay.assistant.providers.ProviderSettings(this) }
+    val providerLookup: dev.abhay.assistant.providers.ProviderLookup by lazy {
+        dev.abhay.assistant.providers.ProviderLookup { dev.abhay.assistant.providers.ProviderSettings.read(this, notes.ready) }
+    }
     val apps by lazy { InstalledApps.from(this) }
     val contacts by lazy { ContactBook.from(this) }
     val calendar by lazy { CalendarBook.from(this) }

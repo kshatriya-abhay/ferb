@@ -588,6 +588,8 @@ internal fun ReplyBubble(
                 reply.error != null -> Text(stringResource(R.string.assistant_something_went_wrong_try_again), style = MaterialTheme.typography.bodyLarge)
                 offered != null -> Text(stringResource(R.string.assistant_s_is_off, offered.title), style = MaterialTheme.typography.bodyLarge)
                 exchange.nothingAsked -> Text(stringResource(NOTHING_ASKED), style = MaterialTheme.typography.bodyLarge)
+                // A tool the request names whose provider can't do it: why.
+                exchange.unavailable != null -> Text(exchange.unavailable, style = MaterialTheme.typography.bodyLarge)
                 exchange.calls.isEmpty() -> Text(stringResource(R.string.assistant_i_can_t_do_that), style = MaterialTheme.typography.bodyLarge)
                 asking && !choosing -> Text(stringResource(R.string.assistant_shall_i_do_this), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

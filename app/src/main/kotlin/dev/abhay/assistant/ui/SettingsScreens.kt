@@ -4,7 +4,7 @@ package dev.abhay.assistant.ui
 
 import androidx.compose.ui.res.stringResource
 import android.Manifest
-import dev.abhay.assistant.notes.Obsidian
+import androidx.compose.ui.graphics.Color
 import dev.abhay.assistant.notes.SafNotes
 import dev.abhay.assistant.notes.VaultCheck
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +117,12 @@ import dev.abhay.assistant.tools.CalendarInfo
 import dev.abhay.assistant.tools.Keywords
 import dev.abhay.assistant.tools.Tool
 import dev.abhay.assistant.tools.ToolConfig
-import dev.abhay.assistant.tools.ToolOption
+import dev.abhay.assistant.providers.Domain
+import dev.abhay.assistant.providers.Fix
+import dev.abhay.assistant.providers.ProviderFacts
+import dev.abhay.assistant.providers.Providers
+import dev.abhay.assistant.providers.Resolved
+import dev.abhay.assistant.providers.ToolState
 import dev.abhay.assistant.tools.ToolSettings
 import dev.abhay.assistant.tools.Tools
 import dev.abhay.assistant.voice.Part
@@ -128,7 +133,7 @@ import kotlin.math.roundToInt
 
 /** The settings home: the tools and Ferb Link (pages of their own), how Ferb understands you (its steps), the tips, and privacy. */
 @Composable
-fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenLink: () -> Unit, onOpenAdvanced: () -> Unit = {}, onOpenBench: () -> Unit = {}, onOpenLicences: () -> Unit = {}, onOpenPrivacy: () -> Unit = {}, onBack: () -> Unit) {
+fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenLink: () -> Unit, onOpenProviders: () -> Unit = {}, onOpenAdvanced: () -> Unit = {}, onOpenBench: () -> Unit = {}, onOpenLicences: () -> Unit = {}, onOpenPrivacy: () -> Unit = {}, onBack: () -> Unit) {
     val saved by settings.saved.collectAsStateWithLifecycle()
     val pipeline by settings.pipeline.collectAsStateWithLifecycle()
     val usesComputer = pipeline.usesComputer
@@ -145,6 +150,15 @@ fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenL
                         supportingContent = { Text(stringResource(R.string.settings_s_of_s_on, ToolSettings.enabledNames(saved).size, Tools.all.size)) },
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                     ) { Text(stringResource(R.string.settings_tools)) }
+                },
+                { shapes ->
+                    SegmentedListItem(
+                        onClick = onOpenProviders,
+                        shapes = shapes,
+                        leadingContent = { IconBadge(R.drawable.ic_apps) },
+                        supportingContent = { Text(stringResource(R.string.settings_providers_summary)) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    ) { Text(stringResource(R.string.settings_providers)) }
                 },
                 { shapes -> LinkRow(settings, onOpen = onOpenLink, shapes = shapes) },
             ))
@@ -343,6 +357,8 @@ fun ToolsScreen(settings: SettingsViewModel, onOpenTool: (String) -> Unit, onBac
     // Unsaved changes: back asks first (no predictive peek then); otherwise the navigation's own back.
     BackHandler(enabled = draft != saved, onBack = back)
     val on = ToolSettings.enabledNames(draft).size
+    val choice by settings.providers.collectAsStateWithLifecycle()
+    val facts = rememberFacts(settings)
     val askPermissions = rememberPermissionFlow { }
     val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val onboarding by settings.onboarding.state.collectAsStateWithLifecycle()
@@ -364,7 +380,8 @@ fun ToolsScreen(settings: SettingsViewModel, onOpenTool: (String) -> Unit, onBac
             }
             itemsIndexed(Tools.all, key = { _, tool -> tool.name }) { i, tool ->
                 val config = draft.getValue(tool.name)
-                ToolRow(tool, config, ListItemDefaults.segmentedShapes(i, Tools.all.size), onOpen = { onOpenTool(tool.name) }, onToggle = { enabled ->
+                val blocked = facts?.let { (Providers.state(tool, config, choice, it) as? ToolState.Unavailable)?.why }
+                ToolRow(tool, config, blocked, ListItemDefaults.segmentedShapes(i, Tools.all.size), onOpen = { onOpenTool(tool.name) }, onToggle = { enabled ->
                     settings.onboarding.seen(Tip.Switches)
                     if (enabled) askPermissions.run(tool.permissions)
                     settings.update(tool.name) { it.copy(enabled = enabled) }
@@ -376,15 +393,18 @@ fun ToolsScreen(settings: SettingsViewModel, onOpenTool: (String) -> Unit, onBac
     if (confirmLeave) UnsavedDialog(settings, onDone = { confirmLeave = false; onBack() }, onCancel = { confirmLeave = false })
 }
 
-/** The split list item: the row opens the tool's page; the switch, past a divider, toggles it. */
+/**
+ * The split list item: the row opens the tool's page; the switch, past a divider, toggles it.
+ * [blocked]: why it's on but can't run with its provider, in place of the policy.
+ */
 @Composable
-private fun ToolRow(tool: Tool, config: ToolConfig, shapes: ListItemShapes, onOpen: () -> Unit, onToggle: (Boolean) -> Unit) {
-    val note = policy(tool, config)
+private fun ToolRow(tool: Tool, config: ToolConfig, blocked: String?, shapes: ListItemShapes, onOpen: () -> Unit, onToggle: (Boolean) -> Unit) {
+    val note = blocked ?: policy(tool, config)
     SegmentedListItem(
         onClick = onOpen,
         shapes = shapes,
         leadingContent = { IconBadge(tool.icon, active = config.enabled) },
-        supportingContent = note?.let { { Text(it) } },
+        supportingContent = note?.let { { Text(it, color = if (blocked != null) MaterialTheme.colorScheme.error else Color.Unspecified) } },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VerticalDivider(Modifier.height(32.dp).padding(end = 16.dp))
@@ -404,11 +424,11 @@ private fun policy(tool: Tool, config: ToolConfig) = when {
 
 /**
  * One tool's page: on or off, always confirm, the confidence from which it runs without asking,
- * its keywords (a page of their own), its own options (e.g. which clock), examples, and, on
- * request, the schema Needle 3 gets.
+ * its keywords (a page of their own), the provider it uses (Settings → Providers), examples, and,
+ * on request, the schema Needle 3 gets.
  */
 @Composable
-fun ToolConfigScreen(settings: SettingsViewModel, name: String, onOpenKeywords: () -> Unit, onTry: ((String) -> Unit)?, onBack: () -> Unit) {
+fun ToolConfigScreen(settings: SettingsViewModel, name: String, onOpenKeywords: () -> Unit, onTry: ((String) -> Unit)?, onOpenProviders: () -> Unit = {}, onBack: () -> Unit) {
     val tool = Tools.byName(name)
     if (tool == null) {
         // A tool a newer version removed: go back, from an effect rather than mid-composition.
@@ -479,19 +499,7 @@ fun ToolConfigScreen(settings: SettingsViewModel, name: String, onOpenKeywords: 
                 TipCard(Tip.Keywords, onDismiss = { settings.onboarding.seen(Tip.Keywords) }, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
             }
 
-            val context = LocalContext.current
-            val obsidian = remember { Obsidian.installed(context) }
-            tool.options.forEach { option ->
-                when (option) {
-                    is ToolOption.Choice -> ChoiceSetting(option, config.choice(option), enabled = config.enabled, obsidian = obsidian) { id ->
-                        change { it.copy(options = it.options + (option.key to id)) }
-                    }
-                    is ToolOption.Calendar -> CalendarSetting(option, config.options[option.key].orEmpty(), enabled = config.enabled) { id ->
-                        change { it.copy(options = it.options + (option.key to id)) }
-                    }
-                    is ToolOption.NotesFolder -> NotesFolderSetting(settings.notes, enabled = config.enabled)
-                }
-            }
+            if (tool.domain != null) ProviderUse(settings, tool, onOpenProviders)
 
             // Sends the example from the chat; only once the tool is on and this page's changes are
             // saved, so it runs as the page shows (review P2-136: it ran the saved config, and
@@ -790,34 +798,13 @@ private fun ConfidenceSetting(config: ToolConfig, default: ToolConfig, shapes: L
     } }
 }
 
-@Composable
-private fun ChoiceSetting(option: ToolOption.Choice, chosen: String, enabled: Boolean, obsidian: Boolean, onChoose: (String) -> Unit) {
-    SectionTitle(option.title)
-    // A choice that needs Obsidian is offered only with it installed, or while it's the one chosen.
-    Group(option.items.filter { !it.needsObsidian || obsidian || it.id == chosen }.map { item ->
-        { shapes ->
-            SegmentedListItem(
-                selected = item.id == chosen,
-                onClick = { onChoose(item.id) },
-                shapes = shapes,
-                enabled = enabled,
-                supportingContent = { Text(item.description) },
-                leadingContent = { RadioButton(selected = item.id == chosen, onClick = null, enabled = enabled) },
-            ) { Text(item.label) }
-        }
-    })
-    option.note?.let {
-        Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 /**
  * Which calendar new events go to, as one row that opens a menu of the phone's calendars that take
  * events, read whenever the page shows (so after allowing access). Until one is picked, the
  * account's own ([CalendarBook.target]).
  */
 @Composable
-private fun CalendarSetting(option: ToolOption.Calendar, chosen: String, enabled: Boolean, onChoose: (String) -> Unit) {
+private fun CalendarSetting(title: String, chosen: String, enabled: Boolean, onChoose: (String) -> Unit) {
     val context = LocalContext.current
     // Read off the main thread, on each resume (review P2-137: a provider query on Main).
     var resumed by remember { mutableIntStateOf(0) }
@@ -846,7 +833,7 @@ private fun CalendarSetting(option: ToolOption.Calendar, chosen: String, enabled
                     })
                 },
                 trailingContent = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
-            ) { Text(option.title) }
+            ) { Text(title) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 writable.forEach { calendar ->
                     DropdownMenuItem(
@@ -877,9 +864,9 @@ private fun where(calendar: CalendarInfo) = when {
  * Picking it is saved at once, apart from the tools' draft: Android grants it there and then.
  */
 @Composable
-private fun NotesFolderSetting(notes: SafNotes, enabled: Boolean) {
+private fun NotesFolderSetting(notes: SafNotes, enabled: Boolean, onPicked: () -> Unit = {}) {
     var name by remember { mutableStateOf(notes.folderName().takeIf { notes.ready }) }
-    val pick = rememberFolderPick(notes) { name = notes.folderName() }
+    val pick = rememberFolderPick(notes) { name = notes.folderName(); onPicked() }
     // Whether it's a vault's top folder: a warning when not, nothing blocked.
     val vault by produceState<VaultCheck.Outcome?>(null, name) {
         value = if (name == null) null else withContext(Dispatchers.IO) { notes.vaultCheck() }
@@ -890,12 +877,108 @@ private fun NotesFolderSetting(notes: SafNotes, enabled: Boolean) {
             onClick = pick,
             shapes = shapes,
             enabled = enabled,
-            supportingContent = { Text(name ?: "None yet: notes go to your notes app") },
+            supportingContent = { Text(name ?: "None yet") },
             trailingContent = { Text(if (name == null) "Pick" else "Change", color = MaterialTheme.colorScheme.primary) },
         ) { Text(stringResource(R.string.settings_notes_folder)) }
     })
     vault?.let(VaultCheck::warning)?.let {
         Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** What's on the phone for the providers, read off the main thread on each resume and when [again] changes; null until read. */
+@Composable
+private fun rememberFacts(settings: SettingsViewModel, again: Int = 0): ProviderFacts? {
+    var resumed by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        resumed++
+        onPauseOrDispose { }
+    }
+    val facts by produceState<ProviderFacts?>(null, resumed, again) { value = withContext(Dispatchers.IO) { settings.facts() } }
+    return facts
+}
+
+/**
+ * A tool's page: the provider that does its work, which opens Settings → Providers; when it can't
+ * run, why, in red, and the fix (the notes folder's picker, in place).
+ */
+@Composable
+private fun ProviderUse(settings: SettingsViewModel, tool: Tool, onOpenProviders: () -> Unit) {
+    val choice by settings.providers.collectAsStateWithLifecycle()
+    var again by remember { mutableIntStateOf(0) }
+    val facts = rememberFacts(settings, again) ?: return
+    val provider = Providers.provider(tool, choice, facts)
+    val blocked = Providers.blocker(tool, choice, facts)
+    val pick = rememberFolderPick(settings.notes) { again++ }
+    val picks = blocked?.fix == Fix.PickFolder
+    Spacer(Modifier.height(16.dp))
+    Group(listOf { shapes ->
+        SegmentedListItem(
+            onClick = if (picks) pick else onOpenProviders,
+            shapes = shapes,
+            supportingContent = {
+                if (blocked != null) Text(blocked.why, color = MaterialTheme.colorScheme.error)
+                else Text("Change it in Providers")
+            },
+            trailingContent = {
+                if (picks) Text("Pick", color = MaterialTheme.colorScheme.primary)
+                else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            },
+        ) { Text("Uses: " + (provider?.label ?: tool.domain?.title.orEmpty())) }
+    })
+}
+
+/**
+ * Settings → Providers: the app that does each domain's work, chosen once for every tool that
+ * uses it, with what each can do. Saved at once. The calendar new events go to, and the notes
+ * folder Markdown notes and lists are kept in, are set here too.
+ */
+@Composable
+fun ProvidersScreen(settings: SettingsViewModel, onBack: () -> Unit) {
+    val choice by settings.providers.collectAsStateWithLifecycle()
+    var again by remember { mutableIntStateOf(0) }
+    val facts = rememberFacts(settings, again)
+    val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        Modifier.nestedScroll(bar.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        topBar = { TopBar(stringResource(R.string.settings_providers), onBack = onBack, scroll = bar) },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Text("The apps that do the tools' work. A tool whose app can't do something is unavailable, and says why.",
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val f = facts ?: return@Column
+            Domain.entries.forEach { domain ->
+                SectionTitle(domain.title)
+                val offered = Providers.offered(domain, f, choice)
+                val resolved = Providers.resolve(domain, choice, f)
+                val current = (resolved as? Resolved.Found)?.provider
+                if (offered.isNotEmpty()) Group(offered.map { provider ->
+                    { shapes ->
+                        SegmentedListItem(
+                            selected = provider == current,
+                            onClick = { settings.choose(domain, provider.id) },
+                            shapes = shapes,
+                            supportingContent = { Text(provider.description) },
+                            leadingContent = { RadioButton(selected = provider == current, onClick = null) },
+                        ) { Text(provider.label) }
+                    }
+                })
+                if (resolved is Resolved.Missing) Text(resolved.why, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text("Used by " + Tools.all.filter { it.domain == domain }.joinToString(", ") { it.title },
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (domain) {
+                    // The user's finding (2026-10-19): links reach a vault Obsidian has loaded; forum reports
+                    // say links to a never-opened vault fail silently on mobile.
+                    Domain.Notes -> if (current == dev.abhay.assistant.providers.MarkdownNotes) Text("Notes open in Obsidian when their vault has been opened in Obsidian at least once.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Domain.Calendar -> CalendarSetting("Add events to", choice.calendar, enabled = true, onChoose = settings::chooseCalendar)
+                    Domain.Lists -> NotesFolderSetting(settings.notes, enabled = true) { again++ }
+                    Domain.Clock -> Unit
+                }
+            }
+        }
     }
 }
 

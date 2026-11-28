@@ -41,7 +41,7 @@ sealed interface Screen {
     enum class Page(override val key: String) : Screen {
         Assistant("assistant"), Notes("notes"), Reminders("reminders"), NewReminder("new_reminder"),
         Settings("settings"), Licences("licences"), Privacy("privacy"), Advanced("advanced"),
-        Gemini("gemini"), Bench("bench"), Link("link"), Tools("tools"), Setup("setup"),
+        Gemini("gemini"), Bench("bench"), Link("link"), Tools("tools"), Setup("setup"), Providers("providers"),
     }
 
     data class Tool(val name: String) : Screen { override val key get() = "tool:$name" }

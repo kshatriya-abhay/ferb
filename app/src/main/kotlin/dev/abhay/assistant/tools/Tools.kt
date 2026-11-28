@@ -17,6 +17,9 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
 import dev.abhay.assistant.R
+import dev.abhay.assistant.providers.Capability
+import dev.abhay.assistant.providers.ClockApp
+import dev.abhay.assistant.providers.MarkdownNotes
 import dev.abhay.assistant.tools.Tools.again
 import dev.abhay.assistant.tools.Tools.withActions
 import java.util.Locale
@@ -75,7 +78,13 @@ object Tools {
     } catch (e: SecurityException) {
         Outcome.Failed("Not allowed: ${e.message}")
     }
+
+    /** [intent] for the clock chosen in Providers ([PrepareEnv.provider]); for whichever answers when none is known. */
+    internal fun clock(intent: Intent, env: PrepareEnv): Intent = intent.apply { (env.provider as? ClockApp)?.let { setPackage(it.packageName) } }
 }
+
+/** Whether the provider can [capability]: a button for it is offered only then (true when none is known). */
+internal fun PrepareEnv.can(capability: Capability) = provider?.can?.contains(capability) ?: true
 
 object SetAlarm : Tool(
     name = "set_alarm",
@@ -88,7 +97,7 @@ object SetAlarm : Tool(
     defaultRunFrom = 0.4,
     examples = listOf("Wake me up at 6:45", "Alarms at 8 and 9 am"),
 ) {
-    override val options = listOf(ClockProviders.option)
+    override val needs = setOf(Capability.AlarmSet)
 
     // The time as text (Ferb reads its own, [DateGate]). On the desktop check, separate hour and
     // minute fields turned "alarms at 8 and 9 am" into one alarm at 08:09 and scored single alarms around 0.3;
@@ -110,11 +119,12 @@ object SetAlarm : Tool(
         val ferb = env.time ?: return Prepared.Invalid(DateGate.UNGATED)
         val clock = ferb.clock ?: return Prepared.Invalid(ferb.ask?.replaceFirstChar { it.uppercase() } ?: "No time given")
         val time = clockTime(clock)
-        fun set(context: android.content.Context) = Tools.start(context, Intent(AlarmClock.ACTION_SET_ALARM)
+        val show = showAlarms(env)
+        fun set(context: android.content.Context) = Tools.start(context, Tools.clock(Intent(AlarmClock.ACTION_SET_ALARM), env)
             .putExtra(AlarmClock.EXTRA_HOUR, clock.hour)
             .putExtra(AlarmClock.EXTRA_MINUTES, clock.minute)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true), "Alarm set for $time", quietly = true)
-            .withActions(SHOW_ALARMS)
+            .let { done -> if (show != null) done.withActions(show) else done }
         // Asked for on another day than its next ring (the Clock app can't take a date): offer
         // the next ring, or a reminder at the time asked for (the user's decision, 2026-10-16).
         val wanted = ferb.wanted
@@ -140,7 +150,10 @@ object SetAlarm : Tool(
         return Prepared.Ready("Set an alarm for $time") { context -> set(context) }
     }
 
-    private val SHOW_ALARMS = FollowUp("Show alarms") { Tools.start(it.context, Intent(AlarmClock.ACTION_SHOW_ALARMS), "Opened the alarms") }
+    /** "Show alarms" after setting one, when the clock can show them (Simple Alarm Clock can't). */
+    private fun showAlarms(env: PrepareEnv) = FollowUp("Show alarms") {
+        Tools.start(it.context, Tools.clock(Intent(AlarmClock.ACTION_SHOW_ALARMS), env), "Opened the alarms")
+    }.takeIf { env.can(Capability.AlarmShow) }
 
     // No Undo: Android has no request to delete another app's alarm, and ACTION_DISMISS_ALARM
     // (searching by time), which switches alarms off in clock apps that support it, did nothing in
@@ -252,7 +265,7 @@ object SetTimer : Tool(
     defaultRunFrom = 0.4,
     examples = listOf("Timer for 10 minutes", "Set a 90 second timer for the eggs"),
 ) {
-    override val options = listOf(ClockProviders.option)
+    override val needs = setOf(Capability.TimerSet)
 
     const val MAX_SECONDS = 24 * 60 * 60
 
@@ -280,10 +293,11 @@ object SetTimer : Tool(
         if (total !in 1..MAX_SECONDS) return Prepared.Invalid("A timer needs 1 second to 24 hours")
         val length = duration(total)
         return Prepared.Ready("Start a $length timer") { context ->
-            Tools.start(context, Intent(AlarmClock.ACTION_SET_TIMER)
+            val started = Tools.start(context, Tools.clock(Intent(AlarmClock.ACTION_SET_TIMER), env)
                 .putExtra(AlarmClock.EXTRA_LENGTH, total)
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, true), "Timer started: $length", quietly = true)
-                .withActions(FollowUp("Show timers") { Tools.start(it.context, Intent(AlarmClock.ACTION_SHOW_TIMERS), "Opened the timers") })
+            if (!env.can(Capability.TimerShow)) started
+            else started.withActions(FollowUp("Show timers") { Tools.start(it.context, Tools.clock(Intent(AlarmClock.ACTION_SHOW_TIMERS), env), "Opened the timers") })
         }
     }
 
@@ -304,7 +318,7 @@ object ShowAlarms : Tool(
     defaultRunFrom = 0.3,
     examples = listOf("Show my alarms"),
 ) {
-    override val options = listOf(ClockProviders.option)
+    override val needs = setOf(Capability.AlarmShow)
 
     override val keywords = listOf("alarm")
 
@@ -315,7 +329,7 @@ object ShowAlarms : Tool(
     """.trimIndent()
 
     override fun prepare(arguments: Map<String, Any?>, env: PrepareEnv) =
-        Prepared.Ready("Show the alarms") { context -> Tools.start(context, Intent(AlarmClock.ACTION_SHOW_ALARMS), "Opened the alarms") }
+        Prepared.Ready("Show the alarms") { context -> Tools.start(context, Tools.clock(Intent(AlarmClock.ACTION_SHOW_ALARMS), env), "Opened the alarms") }
 }
 
 object OpenApp : Tool(
@@ -671,25 +685,11 @@ object CreateNote : Tool(
     /** At least half the note's words must be the request's: a note Needle 3 made up asks first. */
     override fun grounded(arguments: Map<String, Any?>, request: String) = Tools.mostlySaid(arguments.text("text"), request)
 
-    /** Where notes go: the notes app (Google Keep), as before, or `.md` files in a folder of the user's Obsidian vault, opened in Obsidian. */
-    const val KEEP = "keep"
-    const val FOLDER = "folder"
-    /** The folder option's name, wherever the user sees it. */
-    const val MARKDOWN_NOTES = "Markdown notes (powered by Obsidian)"
-    val saveTo = ToolOption.Choice(
-        key = "save_to",
-        title = "Save notes to",
-        items = listOf(
-            ToolOption.Choice.Item(KEEP, "Your notes app", "Such as Google Keep, to save there"),
-            ToolOption.Choice.Item(FOLDER, MARKDOWN_NOTES, "Markdown files in a folder of your Obsidian vault, opened in Obsidian", needsObsidian = true),
-        ),
-        default = KEEP,
-        // The user's finding (2026-10-19): links reach a vault Obsidian has loaded; forum reports
-        // say links to a never-opened vault fail silently on mobile.
-        note = "Notes open in Obsidian when their vault has been opened in Obsidian at least once.",
-    )
-    val folderOption = ToolOption.NotesFolder(key = "folder", title = "Notes folder")
-    override val options = listOf(saveTo, folderOption)
+    /** Where notes go is the Notes provider's: the notes app (Google Keep), or Markdown files in the notes folder, opened in Obsidian. */
+    override val needs = setOf(Capability.NoteAdd)
+
+    /** A Markdown note without the notes folder: it isn't sent to the notes app instead (the user's decision, 2026-11-28). */
+    const val NO_FOLDER = "Markdown notes go to your notes folder: pick one, in your Obsidian vault for example"
 
     /** A note's file name: its first line, up to six words. */
     fun titleFor(text: String): String = text.lineSequence().first().split(Regex("""\s+""")).filter { it.isNotEmpty() }.take(6).joinToString(" ")
@@ -699,8 +699,8 @@ object CreateNote : Tool(
 
     override fun prepare(arguments: Map<String, Any?>, env: PrepareEnv): Prepared {
         val text = arguments.text("text") ?: return Prepared.Invalid("No text for the note")
-        val toFolder = env.options[saveTo.key] == FOLDER
-        if (toFolder && env.notes.ready) {
+        if (env.provider == MarkdownNotes) {
+            if (!env.notes.ready) return Prepared.Invalid(NO_FOLDER, needs = listOf(NoteStore.NEEDS_FOLDER))
             return Prepared.Ready("Save a note: \u201c$text\u201d", opensApp = false) { _ ->
                 val written = noteFile(text, NoteStore.newId())
                 val note = env.notes.create(titleFor(text), written) ?: return@Ready Outcome.Failed("Couldn't save it in the notes folder")
@@ -713,8 +713,8 @@ object CreateNote : Tool(
                 }))
             }
         }
-        // The notes app; set to a folder but none picked yet, the reply also asks for one.
-        return Prepared.Ready("Take a note: \u201c$text\u201d", needs = if (toFolder) listOf(NoteStore.NEEDS_FOLDER) else emptyList()) { context ->
+        // The notes app.
+        return Prepared.Ready("Take a note: \u201c$text\u201d") { context ->
             // Notes apps declare the action with a MIME type ("*/*" in Google's docs), so without one nothing matches.
             val intent = Intent(ACTION).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             val handlers = context.packageManager.queryIntentActivities(intent, 0)

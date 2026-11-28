@@ -54,6 +54,8 @@
     <string name="pipeline_each_step_one_by_one">Each step, one by one</string>
     <string name="settings_s_of_s_on">%1$s of %2$s on</string>
     <string name="settings_tools">Tools</string>
+    <string name="settings_providers">Providers</string>
+    <string name="settings_providers_summary">Clock, notes, lists and calendar</string>
     <string name="settings_the_bench_s_requests">The bench\'s requests</string>
     <string name="settings_bench_debug">Bench (debug)</string>
     <string name="settings_the_first_launch_s_pages">The first launch\'s pages</string>

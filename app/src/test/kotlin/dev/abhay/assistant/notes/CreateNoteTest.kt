@@ -1,6 +1,8 @@
 package dev.abhay.assistant.notes
 
 import com.google.common.truth.Truth.assertThat
+import dev.abhay.assistant.providers.MarkdownNotes
+import dev.abhay.assistant.providers.NotesApp
 import dev.abhay.assistant.testing.unusedContext
 import dev.abhay.assistant.tools.CreateNote
 import dev.abhay.assistant.tools.FollowUpEnv
@@ -10,9 +12,9 @@ import dev.abhay.assistant.tools.Prepared
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
-/** Notes go to the notes app, or, once the user picks a folder, to Markdown files in it. */
+/** Notes go to the notes app, or, with Markdown notes chosen in Providers, to Markdown files in the notes folder. */
 class CreateNoteTest {
-    private val toFolder = mapOf(CreateNote.saveTo.key to CreateNote.FOLDER)
+    private val toFolder = MarkdownNotes
     private val note = mapOf("text" to "the car is parked on level 3")
 
     @Test
@@ -26,7 +28,7 @@ class CreateNoteTest {
     @Test
     fun toTheFolderAsAMarkdownFileWithFerbsId() {
         val folder = MemoryNotes()
-        val ready = CreateNote.prepare(note, PrepareEnv(notes = folder, options = toFolder)) as Prepared.Ready
+        val ready = CreateNote.prepare(note, PrepareEnv(notes = folder, provider = toFolder)) as Prepared.Ready
         val done = ready.run(unusedContext()) as Outcome.Done
         assertThat(done.message).isEqualTo("Saved “the car is parked on level” in your notes")
         val text = folder.files.getValue("the car is parked on level")
@@ -41,20 +43,23 @@ class CreateNoteTest {
     @Test
     fun undoLeavesANoteChangedSince() {
         val folder = MemoryNotes()
-        val done = (CreateNote.prepare(note, PrepareEnv(notes = folder, options = toFolder)) as Prepared.Ready).run(unusedContext()) as Outcome.Done
+        val done = (CreateNote.prepare(note, PrepareEnv(notes = folder, provider = toFolder)) as Prepared.Ready).run(unusedContext()) as Outcome.Done
         folder.files.replaceAll { _, text -> text + "edited in Obsidian\n" }
         assertThat(runBlocking { done.actions.first { it.label == "Undo" }.run(FollowUpEnv(unusedContext()) { true }) }).isInstanceOf(Outcome.Failed::class.java)
         assertThat(folder.files).hasSize(1)
     }
 
     @Test
-    fun withoutAFolderPickedItGoesToTheNotesAppAndAsksForOne() {
-        val keep = CreateNote.prepare(note, PrepareEnv(notes = MemoryNotes(ready = false), options = toFolder)) as Prepared.Ready
-        assertThat(keep.summary).startsWith("Take a note")
-        assertThat(keep.needs).containsExactly(NoteStore.NEEDS_FOLDER)
-        // Set to the notes app: as before, nothing asked.
-        val app = CreateNote.prepare(note, PrepareEnv()) as Prepared.Ready
+    fun markdownWithoutAFolderAsksForOneAndDoesntGoToTheNotesApp() {
+        // The user's decision (2026-11-28): Markdown stays Markdown; before, it opened the notes app and asked too.
+        val none = CreateNote.prepare(note, PrepareEnv(notes = MemoryNotes(ready = false), provider = toFolder)) as Prepared.Invalid
+        assertThat(none.reason).isEqualTo(CreateNote.NO_FOLDER)
+        assertThat(none.needs).containsExactly(NoteStore.NEEDS_FOLDER)
+        // The notes app: as before, nothing asked.
+        val app = CreateNote.prepare(note, PrepareEnv(provider = NotesApp)) as Prepared.Ready
+        assertThat(app.summary).startsWith("Take a note")
         assertThat(app.needs).isEmpty()
+        assertThat((CreateNote.prepare(note, PrepareEnv()) as Prepared.Ready).needs).isEmpty()
     }
 
     @Test
@@ -68,14 +73,4 @@ class CreateNoteTest {
         assertThat(NoteStore.isNote("Shopping.sync-conflict-20261014-120000-ABC.md")).isFalse()
     }
 
-    @Test
-    fun theChoicesAsTheUserSeesThem() {
-        val items = CreateNote.saveTo.items.associateBy { it.id }
-        assertThat(items.getValue(CreateNote.KEEP).description).contains("Google Keep")
-        val markdown = items.getValue(CreateNote.FOLDER)
-        assertThat(markdown.label).isEqualTo("Markdown notes (powered by Obsidian)")
-        // Offered only with Obsidian installed; Google Keep's option always.
-        assertThat(markdown.needsObsidian).isTrue()
-        assertThat(items.getValue(CreateNote.KEEP).needsObsidian).isFalse()
-    }
 }

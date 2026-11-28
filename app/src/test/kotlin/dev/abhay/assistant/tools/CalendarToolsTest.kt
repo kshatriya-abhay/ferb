@@ -31,7 +31,7 @@ class CalendarToolsTest {
     )
     private val book = CalendarBook({ calendars }, { from, to -> events.filter { it.begin < to && it.end > from } }, india)
 
-    private fun env(calendar: CalendarBook = book, options: Map<String, String> = emptyMap()) = PrepareEnv(calendar = calendar, now = now, options = options)
+    private fun env(calendar: CalendarBook = book, chosen: String = "") = PrepareEnv(calendar = calendar, now = now, calendarChoice = chosen)
     /** Needle 3's arguments with the request they came from, prepared as the app prepares them ([prepareSaid]). */
     private class Asked(val request: String, val arguments: Array<out Pair<String, Any?>>)
     private fun Tool.prepare(asked: Asked, env: PrepareEnv) = prepareSaid(asked.request, env, *asked.arguments)
@@ -100,7 +100,7 @@ class CalendarToolsTest {
     fun theTitleLosesTheWhenAndTheTimeComesFromTheRequest() {
         // Needle 3 left the time in the title, and got the hour wrong in "when".
         val ready = AddEvent.prepare(args("lunch with Priya on Saturday at 1", "title" to "lunch with Priya on Saturday at 1", "when" to "Saturday 11 am"),
-            env(options = mapOf("calendar" to "7"))) as Prepared.Ready
+            env(chosen = "7")) as Prepared.Ready
         assertThat(ready.summary).isEqualTo("Add \u201cLunch with Priya\u201d \u00b7 Sat 10 Oct, 13:00–14:00")
         assertThat(ready.detail).isEqualTo("In Family")
     }

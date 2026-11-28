@@ -66,6 +66,13 @@ class ManifestTest {
     }
 
     @Test
+    fun clockAppsAreVisibleForTheClockProvider() {
+        // Seeing them only: package visibility, no permission (Settings → Providers).
+        val actions = elements("queries").single().getElementsByTagName("action").let { a -> (0 until a.length).map { (a.item(it) as Element).getAttributeNS(android, "name") } }
+        assertThat(actions).containsAtLeast("android.intent.action.SET_ALARM", "android.intent.action.SHOW_ALARMS")
+    }
+
+    @Test
     fun thePermissionsAreTheToolsOwnAndNeverInternet() {
         val tools = "http://schemas.android.com/tools"
         val (removed, asked) = elements("uses-permission").partition { it.getAttributeNS(tools, "node") == "remove" }

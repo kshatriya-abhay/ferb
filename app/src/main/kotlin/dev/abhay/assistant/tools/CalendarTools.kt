@@ -1,5 +1,7 @@
 package dev.abhay.assistant.tools
 
+import dev.abhay.assistant.providers.Capability
+
 import android.Manifest
 import android.content.Context
 import dev.abhay.assistant.R
@@ -32,6 +34,7 @@ object ShowAgenda : Tool(
     defaultRunFrom = 0.3,
     examples = listOf("What's on tomorrow?", "Am I free on Friday?"),
 ) {
+    override val needs = setOf(Capability.EventRead)
     override val permissions = listOf(Manifest.permission.READ_CALENDAR)
 
     override val keywords = listOf("calendar", "agenda", "schedule", "what's on", "whats on", "am i free", "am i busy", "plans", "meetings", "appointments", "events")
@@ -113,8 +116,8 @@ object AddEvent : Tool(
 
     override val whyAsk = "Ferb may misread the day or time. Without asking, events are added at once."
 
-    val calendarOption = ToolOption.Calendar(key = "calendar", title = "Add events to")
-    override val options = listOf(calendarOption)
+    /** Which calendar is the Calendar provider's setting ([PrepareEnv.calendarChoice]). */
+    override val needs = setOf(Capability.EventAdd)
 
     // "remind me" went to reminders (2026-10-14): the calendar keeps events.
     override val keywords = listOf("calendar", "event", "meeting", "appointment", "schedule")
@@ -173,7 +176,7 @@ object AddEvent : Tool(
         val summary = "Add \u201c$title\u201d \u00b7 $whenText"
         val past = "That's in the past".takeIf { (planned.start?.let { planned.day.atTime(it) } ?: planned.day.plusDays(1).atStartOfDay()) <= now }
 
-        val calendar = env.calendar.target(env.options[calendarOption.key])
+        val calendar = env.calendar.target(env.calendarChoice)
             // No calendar permission: the calendar app's own new-event screen, filled in.
             ?: return Prepared.Ready(summary, detail = listOfNotNull("Opens in your calendar app, to save there", past).joinToString("\n"),
                 confirm = "Open calendar", cancel = "Cancel", needs = listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) { context -> openToSave(context, planned) }

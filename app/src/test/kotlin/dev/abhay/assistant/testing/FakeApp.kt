@@ -38,6 +38,11 @@ object FakeApp {
         (field(nano, "pacing") as Mutex).tryLock()
         set(app, "engine\$delegate", lazyOf(engine))
         set(app, "toolSettings\$delegate", lazyOf(ToolSettings(context)))
+        set(app, "providers\$delegate", lazyOf(dev.abhay.assistant.providers.ProviderSettings(context)))
+        // A phone with Google's clock and a notes app.
+        set(app, "providerLookup\$delegate", lazyOf(dev.abhay.assistant.providers.ProviderLookup {
+            dev.abhay.assistant.providers.ProviderFacts(clocks = listOf(dev.abhay.assistant.providers.InstalledClock(dev.abhay.assistant.providers.Clocks.GOOGLE, "Clock", true)), notesApp = true)
+        }))
         set(app, "pipeline\$delegate", lazyOf(PipelineSettings(context)))
         set(app, "link\$delegate", lazyOf(FerbLink(context)))
         set(app, "nanoEars\$delegate", lazyOf(nano))

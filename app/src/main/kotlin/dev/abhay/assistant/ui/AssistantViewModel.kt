@@ -31,6 +31,9 @@ import dev.abhay.assistant.voice.BatterySaver
 import dev.abhay.assistant.voice.Endpoint
 import dev.abhay.assistant.voice.Part
 import dev.abhay.assistant.link.Transcript
+import dev.abhay.assistant.providers.ProviderChoice
+import dev.abhay.assistant.providers.ProviderFacts
+import dev.abhay.assistant.providers.Providers
 import dev.abhay.assistant.tools.Choice
 import dev.abhay.assistant.tools.FollowUp
 import dev.abhay.assistant.tools.of
@@ -96,6 +99,8 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
         val fallbacks: List<Fallback> = emptyList(),
         /** When no tool did it: the tools that are off but that the request mentions, offered to turn on. */
         val turnOn: List<String> = emptyList(),
+        /** When no tool did it: why a tool the request mentions can't run with its provider ("Simple Alarm Clock can't start timers"). */
+        val unavailable: String? = null,
         /** Jev's reply, when it selected the tool ([LinkPolicy.select]); its pick, or why it failed, shows in the details. */
         val jev: JevReply? = null,
         /** The steps the request took, as they ran ("Voice: Gemini Nano → Rewrite: Gemini Nano → Needle 3 (0.81)"). */
@@ -253,8 +258,12 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
     private suspend fun answer(said: String, heardBy: List<Step>?, audioFallbacks: List<Fallback> = emptyList()) {
         try {
             val started = SystemClock.elapsedRealtime()
-            val enabled = enabledTools.value.mapNotNull(Tools::byName)
             val configs = assistant.toolSettings.configs.value
+            // What's on the phone, as of now (an app installed or removed since): off the main thread.
+            val facts = withContext(Dispatchers.IO) { assistant.providerLookup.facts() }
+            val choice = assistant.providers.choice.value
+            // Only the tools their providers can serve reach Needle 3; the others say why below.
+            val (enabled, unserved) = Providers.routed(enabledTools.value.mapNotNull(Tools::byName), configs, choice, facts)
             // Ferb Link's status, once for the request and off the main thread (a call into another app).
             val link = withContext(Dispatchers.IO) { assistant.link.status() }
             // The model choice follows Ferb Link: paired or not, as of now.
@@ -267,8 +276,9 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
             val verdict = answer.verdict
             val text = answer.command ?: said
             // Checking calls queries contacts, the calendar and the app list: off the main thread.
-            val calls = withContext(Dispatchers.IO) { shown.calls.map { call -> CallState(call, prepare(call, text), Status.Waiting) } }
-            val heldBack = withContext(Dispatchers.IO) { shown.suppressed.map { call -> (prepare(call, text) as? Prepared.Ready)?.summary } }
+            val calls = withContext(Dispatchers.IO) { shown.calls.map { call -> CallState(call, prepare(call, text, enabled, choice, facts), Status.Waiting) } }
+            val heldBack = withContext(Dispatchers.IO) { shown.suppressed.map { call -> (prepare(call, text, enabled, choice, facts) as? Prepared.Ready)?.summary } }
+            val noCall = shown.calls.isEmpty() && shown.error == null && !answer.nothingAsked
             val spoken = heardBy != null
             val exchange = Exchange(ChatSession.exchangeIds.getAndIncrement(), if (spoken) text else said, shown, verdict.decision, verdict.runAt, verdict.asks,
                 answer.checked, calls, SystemClock.elapsedRealtime() - started,
@@ -276,7 +286,8 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
                 understood = answer.command.takeIf { !spoken },
                 nothingAsked = answer.nothingAsked,
                 fallbacks = audioFallbacks + answer.fallbacks,
-                turnOn = if (shown.calls.isEmpty() && shown.error == null && !answer.nothingAsked) ToolRouter.off(text, configs).map { it.name } else emptyList(),
+                turnOn = if (noCall) ToolRouter.off(text, configs).map { it.name } else emptyList(),
+                unavailable = if (noCall) Providers.whyNot(text, unserved, configs, choice, facts) else null,
                 jev = answer.jev,
                 path = answer.path,
                 heldBack = heldBack)
@@ -647,9 +658,9 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
     private suspend fun ask(request: String, tools: List<Tool>): NeedleReply =
         NeedleReply.parse(assistant.engine.complete(request, tools.map { it.name }, Tools.json(tools)))
 
-    /** Checks a call before anything runs: the tool must be turned on, and its arguments valid. */
-    private fun prepare(call: ToolCall, request: String): Prepared {
-        val tool = Tools.byName(call.name)?.takeIf { it.name in enabledTools.value }
+    /** Checks a call before anything runs: the tool must be among those given ([enabled]: on, with a provider that serves it), and its arguments valid. */
+    private fun prepare(call: ToolCall, request: String, enabled: List<Tool>, choice: ProviderChoice, facts: ProviderFacts): Prepared {
+        val tool = Tools.byName(call.name)?.takeIf { it in enabled }
             ?: return Prepared.Invalid("No tool called ${call.name} is turned on")
         val env = PrepareEnv(apps = assistant.apps, contacts = assistant.contacts, calendar = assistant.calendar, notes = assistant.notes, time = call.time,
             reminders = assistant.reminders, remindersChanged = assistant::syncReminders,
@@ -657,7 +668,7 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
             // As a reminder's notification does: from the sheet too, and from a reply another screen made.
             openReminders = { assistant.startActivity(dev.abhay.assistant.ChatActivity.openReminders(assistant)) },
             granted = { assistant.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED },
-            options = assistant.toolSettings.configs.value.of(tool).options)
+            provider = Providers.provider(tool, choice, facts), calendarChoice = choice.calendar)
         return tool.prepareCall(call, request, env)
     }
 

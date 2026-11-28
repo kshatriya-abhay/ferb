@@ -1,5 +1,7 @@
 package dev.abhay.assistant.tools
 
+import dev.abhay.assistant.providers.Capability
+
 import dev.abhay.assistant.R
 import dev.abhay.assistant.notes.NoteRef
 import dev.abhay.assistant.notes.NoteStore
@@ -80,6 +82,7 @@ object AddToList : Tool(
     defaultRunFrom = 0.4,
     examples = listOf("Add milk and eggs to the shopping list", "Put call the plumber on my to-do list"),
 ) {
+    override val needs = setOf(Capability.ListAdd)
     override val keywords = listOf("list", "lists", "to-do", "todo", "shopping")
 
     override val schema = """
@@ -127,6 +130,7 @@ object ShowList : Tool(
     defaultRunFrom = 0.3,
     examples = listOf("What's on my shopping list?", "Show my to-do list"),
 ) {
+    override val needs = setOf(Capability.ListShow)
     override val keywords = listOf("list", "lists", "to-do", "todo", "shopping")
 
     override val schema = """
@@ -154,6 +158,7 @@ object CheckOff : Tool(
     defaultRunFrom = 0.4,
     examples = listOf("Tick milk off the shopping list", "Cross off call the plumber"),
 ) {
+    override val needs = setOf(Capability.ListTick)
     override val keywords = listOf("tick", "check off", "cross off", "got", "done with", "list")
 
     override val schema = """

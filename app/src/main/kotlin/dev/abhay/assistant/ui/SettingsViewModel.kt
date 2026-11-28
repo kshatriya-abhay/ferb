@@ -14,6 +14,9 @@ import dev.abhay.assistant.pipeline.RewriteStep
 import dev.abhay.assistant.pipeline.ToolStep
 import dev.abhay.assistant.AssistantApp
 import dev.abhay.assistant.tools.ToolConfig
+import dev.abhay.assistant.providers.Domain
+import dev.abhay.assistant.providers.ProviderChoice
+import dev.abhay.assistant.providers.ProviderFacts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,8 +86,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** The one-time tips (a tool's page has one), and "Show tips again". */
     val onboarding = app.onboarding
 
-    /** The notes folder (Settings → Tools → Notes), picked at once, apart from the draft. */
+    /** The notes folder (Settings → Providers), picked at once, apart from the draft. */
     val notes = app.notes
+
+    /** The providers chosen (Settings → Providers), saved at once, apart from the draft. */
+    val providers: StateFlow<ProviderChoice> = app.providers.choice
+    fun choose(domain: Domain, id: String) = app.providers.choose(domain, id)
+    fun chooseCalendar(id: String) = app.providers.chooseCalendar(id)
+
+    /** What's on the phone now (package queries, the folder's grant): call off the main thread. */
+    fun facts(): ProviderFacts = app.providerLookup.facts()
 
     /**
      * The user's unsaved edits, by tool: only the fields they changed ([ToolEdit]). The draft is the
@@ -130,7 +141,6 @@ internal data class ToolEdit(
     val enabled: Boolean? = null,
     val alwaysConfirm: Boolean? = null,
     val runFrom: Double? = null,
-    val options: Map<String, String>? = null,
     val keywords: List<String>? = null,
 ) {
     val none get() = this == ToolEdit()
@@ -139,7 +149,6 @@ internal data class ToolEdit(
         enabled = enabled ?: saved.enabled,
         alwaysConfirm = alwaysConfirm ?: saved.alwaysConfirm,
         runFrom = runFrom ?: saved.runFrom,
-        options = options ?: saved.options,
         keywords = keywords ?: saved.keywords,
     )
 
@@ -149,7 +158,6 @@ internal data class ToolEdit(
             enabled = edited.enabled.takeIf { it != saved.enabled },
             alwaysConfirm = edited.alwaysConfirm.takeIf { it != saved.alwaysConfirm },
             runFrom = edited.runFrom.takeIf { it != saved.runFrom },
-            options = edited.options.takeIf { it != saved.options },
             keywords = edited.keywords.takeIf { it != saved.keywords },
         )
     }
