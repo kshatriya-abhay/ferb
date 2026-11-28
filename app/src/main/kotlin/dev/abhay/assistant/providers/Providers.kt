@@ -49,8 +49,8 @@ sealed interface Provider {
 /** A clock app on this phone, by its package. */
 data class ClockApp(val packageName: String, override val label: String, override val can: Set<Capability>) : Provider {
     override val id get() = packageName
-    /** What its tools use it for; not AlarmDismiss, which no tool offers yet. */
-    override val description get() = "Can " + listOf(Capability.AlarmSet, Capability.AlarmShow, Capability.TimerSet, Capability.TimerShow)
+    /** What its tools use it for. */
+    override val description get() = "Can " + listOf(Capability.AlarmSet, Capability.AlarmShow, Capability.AlarmDismiss, Capability.TimerSet, Capability.TimerShow)
         .filter { it in can }.joinToString(", ") { it.doing }
 }
 
@@ -85,14 +85,12 @@ data class InstalledClock(val packageName: String, val label: String, val showsA
 object Clocks {
     const val GOOGLE = "com.google.android.deskclock"
     private val timers = setOf(Capability.AlarmSet, Capability.AlarmShow, Capability.TimerSet, Capability.TimerShow)
-    /** A measured clock: its name for when it isn't installed, and what it can do. */
-    class Known(val name: String, val can: Set<Capability>)
-    /** In the order a clock is picked when none is chosen. */
-    val known: Map<String, Known> = linkedMapOf(
-        GOOGLE to Known("Google Clock", timers + Capability.AlarmDismiss),   // 7.5
-        "org.fossify.clock" to Known("Fossify Clock", timers),               // 1.6.0
-        "com.vicolo.chrono" to Known("Chrono", timers),                      // 0.6.0
-        "com.better.alarm" to Known("Simple Alarm Clock", setOf(Capability.AlarmSet)), // 3.15.04
+    /** What each measured clock can do, in the order a clock is picked when none is chosen. */
+    val known: Map<String, Set<Capability>> = linkedMapOf(
+        GOOGLE to timers + Capability.AlarmDismiss,      // Google Clock 7.5
+        "org.fossify.clock" to timers,                   // Fossify Clock 1.6.0
+        "com.vicolo.chrono" to timers,                   // Chrono 0.6.0
+        "com.better.alarm" to setOf(Capability.AlarmSet), // Simple Alarm Clock 3.15.04
     )
 
     /**
@@ -101,12 +99,9 @@ object Clocks {
      * DISMISS_ALARM isn't a working one.
      */
     fun of(clock: InstalledClock) = ClockApp(clock.packageName, clock.label,
-        known[clock.packageName]?.can ?: setOfNotNull(Capability.AlarmSet, Capability.AlarmShow.takeIf { clock.showsAlarms },
+        known[clock.packageName] ?: setOfNotNull(Capability.AlarmSet, Capability.AlarmShow.takeIf { clock.showsAlarms },
             Capability.TimerSet.takeIf { clock.setsTimers }, Capability.TimerShow.takeIf { clock.showsTimers }))
 
-    /** The measured clocks this phone doesn't have, by their own names. */
-    fun missing(installed: List<InstalledClock>) = known.filterKeys { pkg -> installed.none { it.packageName == pkg } }
-        .map { (pkg, k) -> ClockApp(pkg, k.name, k.can) }
 }
 
 /** What's on the phone, as read when it's needed ([ProviderLookup]): never saved. */
@@ -133,11 +128,8 @@ sealed interface Resolved {
     data class Missing(val why: String) : Resolved
 }
 
-/**
- * One option in Settings → Providers: [choosable] unless it isn't on the phone (a measured clock it
- * lacks); [missing], what it needs that the phone hasn't, shown under it.
- */
-data class Offer(val provider: Provider, val choosable: Boolean = true, val missing: String? = null)
+/** One option in Settings → Providers: [missing], what it needs that the phone hasn't, shown under it. */
+data class Offer(val provider: Provider, val missing: String? = null)
 
 /** Whether a tool can run now: off (the user's switch), on, or unavailable with [Unavailable.why]. */
 sealed interface ToolState {
@@ -163,19 +155,19 @@ object Providers {
     const val NO_NOTES_APP_SHORT = "Needs a notes app that takes notes from other apps, such as Google Keep"
     /** Markdown notes are saved without it; they open in it. */
     const val NO_OBSIDIAN = "Needs Obsidian to open its notes"
-    const val NOT_INSTALLED = "Not installed"
 
     /** The installed clocks, in the order one is picked when none is chosen: measured ones first. */
     private fun clocks(facts: ProviderFacts) = facts.clocks.map(Clocks::of)
         .sortedBy { clock -> Clocks.known.keys.indexOf(clock.packageName).let { if (it < 0) Int.MAX_VALUE else it } }
 
     /**
-     * What Settings → Providers lists for [domain]: every provider the catalogue knows, each saying
-     * what the phone lacks for it. Lists are Markdown only: Keep's "create note" opens a draft, and
+     * What Settings → Providers lists for [domain], each saying what the phone lacks for it: the
+     * installed clocks; both notes providers (the user's call, so the choice is visible). Lists are Markdown only: Keep's "create note" opens a draft, and
      * can't add to a list or read one.
      */
     fun offered(domain: Domain, facts: ProviderFacts): List<Offer> = when (domain) {
-        Domain.Clock -> clocks(facts).map { Offer(it) } + Clocks.missing(facts.clocks).map { Offer(it, choosable = false, missing = NOT_INSTALLED) }
+        // The clocks on the phone that take alarms (the user's review, 2026-11-29); the catalogue only says what each can do.
+        Domain.Clock -> clocks(facts).map { Offer(it) }
         Domain.Notes -> listOf(Offer(NotesApp, missing = NO_NOTES_APP_SHORT.takeIf { !facts.notesApp }), markdown(facts))
         Domain.Lists -> listOf(markdown(facts))
         Domain.Calendar -> listOf(Offer(PhoneCalendar))
@@ -245,7 +237,7 @@ object Providers {
     fun alternative(tool: Tool, choice: ProviderChoice, facts: ProviderFacts): Provider? {
         val domain = tool.domain ?: return null
         val current = provider(tool, choice, facts)
-        return offered(domain, facts).filter { it.choosable && it.provider != current }.map { it.provider }.firstOrNull { other ->
+        return offered(domain, facts).filter { it.provider != current }.map { it.provider }.firstOrNull { other ->
             // One that would only want the notes folder counts: picking it is part of choosing it.
             blocker(tool, choice.copy(chosen = choice.chosen + (domain to other.id)), facts).let { it == null || it.fix == Fix.PickFolder }
         }

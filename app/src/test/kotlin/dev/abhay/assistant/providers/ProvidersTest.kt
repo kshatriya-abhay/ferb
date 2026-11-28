@@ -50,17 +50,16 @@ class ProvidersTest {
         assertThat(Providers.resolve(Domain.Clock, ProviderChoice(), ProviderFacts())).isInstanceOf(Resolved.Missing::class.java)
     }
 
-    private fun options(domain: Domain, facts: ProviderFacts, choice: ProviderChoice = ProviderChoice()) =
-        Providers.offered(domain, facts).map { Triple(it.provider.label, it.choosable, it.missing) }
+    private fun options(domain: Domain, facts: ProviderFacts) =
+        Providers.offered(domain, facts).map { it.provider.label to it.missing }
 
     @Test
-    fun theClocksOfferedAreTheInstalledOnesThenTheKnownOnesThePhoneLacks() {
+    fun theClocksOfferedAreTheInstalledOnesMeasuredFirst() {
+        // Only the clocks on the phone that take alarms (the user's review, 2026-11-29): the catalogue
+        // says what each can do, and isn't a list of apps to install.
         val offered = Providers.offered(Domain.Clock, ProviderFacts(clocks = listOf(bare, simple, google)))
-        assertThat(offered.map { it.provider.id }).containsExactly(Clocks.GOOGLE, "com.better.alarm", "com.example.clock", "org.fossify.clock", "com.vicolo.chrono").inOrder()
-        // Not installed: shown, so the choice is visible, but can't be picked.
-        assertThat(offered.filter { !it.choosable }.map { it.provider.label to it.missing })
-            .containsExactly("Fossify Clock" to Providers.NOT_INSTALLED, "Chrono" to Providers.NOT_INSTALLED).inOrder()
-        assertThat(offered.filter { it.choosable }.map { it.missing }).containsExactly(null, null, null)
+        assertThat(offered.map { it.provider.id }).containsExactly(Clocks.GOOGLE, "com.better.alarm", "com.example.clock").inOrder()
+        assertThat(offered.map { it.missing }).containsExactly(null, null, null)
     }
 
     @Test
@@ -78,16 +77,17 @@ class ProvidersTest {
         assertThat(NotesApp.description).contains("Google Keep")
         assertThat(MarkdownNotes.label).isEqualTo("Markdown notes (powered by Obsidian)")
         assertThat(options(Domain.Notes, bareDevice)).containsExactly(
-            Triple(NotesApp.label, true, Providers.NO_NOTES_APP_SHORT),
-            Triple(MarkdownNotes.label, true, Providers.NO_OBSIDIAN),
+            NotesApp.label to Providers.NO_NOTES_APP_SHORT,
+            MarkdownNotes.label to Providers.NO_OBSIDIAN,
         ).inOrder()
         assertThat(options(Domain.Notes, ProviderFacts(notesApp = true, obsidian = true))).containsExactly(
-            Triple(NotesApp.label, true, null), Triple(MarkdownNotes.label, true, null)).inOrder()
+            NotesApp.label to null, MarkdownNotes.label to null).inOrder()
         // Lists: Markdown only. Keep's "create note" opens a draft; it can't add to a list or read one.
-        assertThat(options(Domain.Lists, bareDevice)).containsExactly(Triple(MarkdownNotes.label, true, Providers.NO_OBSIDIAN))
-        assertThat(options(Domain.Calendar, bareDevice)).containsExactly(Triple(PhoneCalendar.label, true, null))
-        // No clock at all: the known ones, none choosable.
-        assertThat(options(Domain.Clock, ProviderFacts()).map { it.second }.distinct()).containsExactly(false)
+        assertThat(options(Domain.Lists, bareDevice)).containsExactly(MarkdownNotes.label to Providers.NO_OBSIDIAN)
+        assertThat(options(Domain.Calendar, bareDevice)).containsExactly(PhoneCalendar.label to null)
+        // Clock: the installed ones only; with none, none (the section says no clock takes alarms).
+        assertThat(options(Domain.Clock, bareDevice)).containsExactly("Clock" to null)
+        assertThat(options(Domain.Clock, ProviderFacts())).isEmpty()
     }
 
     @Test

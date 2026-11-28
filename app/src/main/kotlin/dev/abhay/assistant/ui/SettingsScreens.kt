@@ -953,21 +953,20 @@ fun ProvidersScreen(settings: SettingsViewModel, onBack: () -> Unit) {
                 val offered = Providers.offered(domain, f)
                 val resolved = Providers.resolve(domain, choice, f)
                 val current = (resolved as? Resolved.Found)?.provider
-                // Every provider Ferb knows, so the choice is visible; each says what the phone lacks for it.
+                // Each says what the phone lacks for it.
                 if (offered.isNotEmpty()) Group(offered.map { offer ->
                     { shapes ->
                         SegmentedListItem(
                             selected = offer.provider == current,
                             onClick = { settings.choose(domain, offer.provider.id) },
                             shapes = shapes,
-                            enabled = offer.choosable,
                             supportingContent = {
                                 Column {
                                     Text(offer.provider.description)
                                     offer.missing?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 }
                             },
-                            leadingContent = { RadioButton(selected = offer.provider == current, onClick = null, enabled = offer.choosable) },
+                            leadingContent = { RadioButton(selected = offer.provider == current, onClick = null) },
                         ) { Text(offer.provider.label) }
                     }
                 })

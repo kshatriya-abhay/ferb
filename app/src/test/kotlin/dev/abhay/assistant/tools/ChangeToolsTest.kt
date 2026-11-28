@@ -126,7 +126,7 @@ class ChangeToolsTest {
 
     // --- alarms ---
 
-    private val google = ClockApp(Clocks.GOOGLE, "Clock", Clocks.known.getValue(Clocks.GOOGLE).can)
+    private val google = ClockApp(Clocks.GOOGLE, "Clock", Clocks.known.getValue(Clocks.GOOGLE))
     private fun alarm(request: String, clock: ClockApp = google) =
         ChangeAlarm.prepareSaid(request, PrepareEnv(now = now, provider = clock), "alarm" to "x")
 
@@ -153,7 +153,7 @@ class ChangeToolsTest {
     fun anAlarmWithoutItsTimeOrAClockThatCantAsksOrSaysWhy() {
         assertThat(alarm("change the alarm to 6").why()).isEqualTo(ChangeAlarm.WHICH)
         assertThat(alarm("move my 7 am alarm").why()).isEqualTo(ChangeAlarm.TO_WHEN)
-        val fossify = ClockApp("org.fossify.clock", "Fossify Clock", Clocks.known.getValue("org.fossify.clock").can)
+        val fossify = ClockApp("org.fossify.clock", "Fossify Clock", Clocks.known.getValue("org.fossify.clock"))
         assertThat(alarm("cancel my 7 am alarm", fossify).why()).isEqualTo("Fossify Clock can't turn off alarms")
     }
 
