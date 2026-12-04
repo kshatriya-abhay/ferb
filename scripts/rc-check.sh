@@ -222,7 +222,7 @@ new_reminder() {
 # Each screen from a cold start, with the saved state in place: TAPS…, then the text it must show.
 SCREENS=(
   "Settings|Tools"
-  "Settings Providers|Notes folder"
+  "Settings Providers|Clock"
   "Settings Tools|Alarms"
   "Settings Tools Reminders|Use this tool"
   "Settings Tools Reminders Keywords|remind me"
