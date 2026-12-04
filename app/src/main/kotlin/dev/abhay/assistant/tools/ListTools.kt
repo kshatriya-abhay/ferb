@@ -104,7 +104,11 @@ object AddToList : Tool(
         val found = NoteStore.find(list, env.notes.list())
         val name = found?.name ?: Lists.title(list)
         return Prepared.Ready("Add ${items.joinToString()} to $name", opensApp = false, detail = "A new list".takeIf { found == null }) { _ ->
-            val note = found ?: env.notes.create(name, CreateNote.noteFile("", NoteStore.newId()).trimEnd('\n') + "\n")
+            // The list as the folder has it now, not as at prepare: another call in the same reply
+            // ("add milk and eggs", two calls) may have made it since, and a second one isn't
+            // wanted ("Shopping 2", 2026-12-04). Made only if it's still not there.
+            val note = NoteStore.find(list, env.notes.list())
+                ?: env.notes.create(name, CreateNote.noteFile("", NoteStore.newId()).trimEnd('\n') + "\n")
                 ?: return@Ready Outcome.Failed("Couldn't make the list in your notes folder")
             var added = ""
             val ok = env.notes.update(note) { now -> NoteText.append(now, items.map { "- [ ] $it" }).also { added = it.substring(now.length) } }

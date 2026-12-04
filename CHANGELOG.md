@@ -10,6 +10,7 @@
 - Change alarms and Change events understand more ways of asking: "turn off my 5 am alarm", "delete the alarm at 6", "postpone dinner with Priya to Saturday", "call off the meeting with the bank". "Push the review back by an hour" no longer starts a timer, and "call off the meeting" no longer offers a call. "Turn my 7:30 alarm off", "switch the 6 am alarm off" and "get rid of my 6 am alarm" no longer set a new alarm without asking; they go to Change alarms.
 - "Change the alarm to 6" no longer sets a second alarm without asking, and "move the dentist to Friday" no longer offers a new event.
 - Setup asks for the notes folder, on a page of its own: lists (and Markdown notes) are files in it. Not now skips it, and Lists then ask for it. It isn't asked again once a folder is picked.
+- "Add milk and eggs to the shopping list" with no Shopping list yet makes one list with both, not "Shopping" and "Shopping 2".
 - A quick second tap on a button that opens a screen (the chat's Notes icon, New reminder) no longer closes Ferb; it opened the screen twice.
 - Settings → Providers: the app that does the work is chosen once for every tool that uses it: the clock for alarms, timers and the alarm list; your notes app or Markdown notes; the notes folder; the calendar new events go to. Your choices from 0.2 are kept. A tool whose app can't do something says why, in Settings and in the chat ("Simple Alarm Clock can't start timers"). With Markdown notes chosen but no notes folder picked, a note now asks for the folder; before, it opened your notes app instead.
 

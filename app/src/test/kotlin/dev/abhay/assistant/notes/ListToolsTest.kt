@@ -125,4 +125,35 @@ class ListToolsTest {
             CheckOff.prepare(mapOf("item" to "milk"), none),
         ).forEach { assertThat((it as Prepared.Invalid).needs).containsExactly(NoteStore.NEEDS_FOLDER) }
     }
+
+    @Test
+    fun twoAddsPreparedBeforeEitherRunsMakeOneNewList() {
+        // The phone's build made "add milk and eggs to the shopping list" two calls, both prepared
+        // before either ran: the second, sure there was no list, made "Shopping 2" (2026-12-04).
+        val notes = MemoryNotes()
+        val env = PrepareEnv(notes = notes)
+        val milk = AddToList.prepare(mapOf("list" to "shopping list", "items" to "milk"), env) as Prepared.Ready
+        val eggs = AddToList.prepare(mapOf("list" to "shopping list", "items" to "eggs"), env) as Prepared.Ready
+        // Both cards name the list it will be.
+        assertThat(milk.summary).isEqualTo("Add milk to Shopping")
+        assertThat(eggs.summary).isEqualTo("Add eggs to Shopping")
+        assertThat((run(milk) as Outcome.Done).message).isEqualTo("Added milk to Shopping")
+        assertThat((run(eggs) as Outcome.Done).message).isEqualTo("Added eggs to Shopping")
+        assertThat(notes.files.keys).containsExactly("Shopping")
+        assertThat(dev.abhay.assistant.notes.NoteText.tasks(notes.files.getValue("Shopping")).map { it.text }).containsExactly("milk", "eggs").inOrder()
+        // Run again (a retry): it adds to the same list, it doesn't make another.
+        run(AddToList.prepare(mapOf("list" to "shopping", "items" to "bread"), PrepareEnv(notes = notes)))
+        assertThat(notes.files.keys).containsExactly("Shopping")
+    }
+
+    @Test
+    fun twoTicksPreparedBeforeEitherRunsBothTick() {
+        // check_off finds its list at prepare but ticks the file as it is at run time: no race.
+        val notes = MemoryNotes("Shopping" to "- [ ] milk\n- [ ] eggs\n")
+        val env = PrepareEnv(notes = notes)
+        val milk = CheckOff.prepare(mapOf("list" to "shopping", "item" to "milk"), env)
+        val eggs = CheckOff.prepare(mapOf("list" to "shopping", "item" to "eggs"), env)
+        run(milk); run(eggs)
+        assertThat(notes.files.getValue("Shopping")).isEqualTo("- [x] milk\n- [x] eggs\n")
+    }
 }
