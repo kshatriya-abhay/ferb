@@ -15,6 +15,7 @@ mise run tool-check     # the tools against the real model, on the desktop (tuni
 mise run bench          # other models on the same requests (tuning only)
 mise run emu:start      # the test emulator (shared with Ferb Link), for when the phone isn't on adb; emu:stop
 mise run rc:check       # a release candidate on the emulator, then rc:check phone after the phone checklist
+mise run analyze        # the smoke build's bundle through Google's Android CLI: DEX size, R8's metrics, new keep-rule warnings
 ```
 
 Gradle runs with `--no-daemon` and compiles Kotlin in-process, so no daemon stays behind (a model server on the same computer, such as Ferb Link's, keeps its memory). Don't run `./gradlew --stop`: it stops every Gradle build on the computer.
@@ -124,6 +125,16 @@ Needle 3's choices and confidence depend heavily on the tool descriptions. `mise
 
 `mise run bench [model|all] [all|default] [routed|unrouted]` runs models on `tool-check/requests.txt` plus `tool-check/suite.txt`: 201 more requests in categories (plain, casual, Indian English and Hinglish, typos, numbers in words, two actions at once, context, near misses, unrelated), which the bars aren't tuned on. `needle3` runs as tool-check does; the models in `tool-check/models.txt` (pinned GGUF files) run on the desktop's CPU through llama.cpp's server (`tool-check/bench.py`), with the same tool JSON and routing and one short system prompt. The same scorer reports each category, and, since other models have no confidence score like Needle 3's, how many right and wrong calls would run at one bar for all tools, on three stand-ins: the probability of the weakest token a model writes, of its first token (whether to call a tool at all), and their mean. With `all` (the default) it runs every model and writes a table, `tool-check/results/summary-*.txt` (`tool-check/compare.py`). Answers are kept per model in `tool-check/results/*.jsonl`, by tool set and request, so only what's new runs: added requests, or the requests routed to a tool whose schema changed. Delete a model's file to run it afresh.
 
+## Android CLI
+
+Google's [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android`) drives the test emulator's UI and analyzes builds. It isn't used to build, install on the phone, or start the emulator: those stay mise, Gradle and `scripts/emu.sh`.
+
+- **Version:** pinned in `scripts/android-cli.version` (1.1.16919734). Another version runs, with a warning: its commands may have changed.
+- **Usage data:** every call passes `--no-metrics`, the documented opt-out (`scripts/android-cli.sh`, `scripts/rc-ui.py`). `~/.androidrc` isn't documented to cover it, so the scripts don't rely on it.
+- **The UI:** `scripts/rc-ui.py` (rc:check's helper, and screenshots for validation) reads the screen with `android layout` and taps with `android input tap` selectors (`text=…`, `desc=…`), types with `android input text`, and presses keys with `android input key`; `shot` is `android screen capture`. A selector matches any text containing its own, whatever the case, and can't hold a comma, so a text with a comma or contained in another label on screen is tapped at its centre with adb instead. The first `android layout` installs the CLI's layout instrumentation server on the emulator.
+- **Analysis:** `mise run analyze` (`scripts/analyze.sh`) runs `android analyze` on the smoke build's app bundle (only the bundle carries R8's metadata), prints the DEX size and R8's shrinking, optimization and obfuscation, and fails on a keep-rule finding or warning not in `scripts/analyze-baseline.json` (empty: version 1.1 reports none for Ferb; `mise run analyze update` rewrites it). It reports no permissions, so check-offline stays the network guard. Its first run downloads an "optimization pack" from Google (about 63 MB, in `~/.android/cli/packs`). Not on CI, which has no android CLI.
+- **Not used in scripts:** `android update`, delta install (`android install`, `android run`), remote devices, and `signals`.
+
 ## Credits (tools for tuning, not shipped)
 
 Used on the computer for tuning and comparing; none of it is in the app. What the app ships with is in the [README's Credits](../README.md#credits).
@@ -140,4 +151,5 @@ Used on the computer for tuning and comparing; none of it is in the app. What th
 | [Hammer2.1-0.5b](https://huggingface.co/MadeAgents/Hammer2.1-0.5b) by MadeAgents (GGUF by mradermacher) | CC-BY-NC-4.0 | Compared in `mise run bench` |
 | [ICU4J](https://github.com/unicode-org/icu) by the Unicode Consortium | Unicode-3.0 | Stands in for Android's ICU in the content mapping's unit tests |
 | [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan | MIT | The code principles agents follow here ([AGENTS.md](../AGENTS.md)) |
+| [Android CLI](https://developer.android.com/tools/agents/android-cli) by Google | [Android SDK Terms of Service and License Agreement](https://developer.android.com/studio/terms), shown on its first run; usage data off (`--no-metrics`) | Drives the test emulator's UI for rc:check and validation, and `mise run analyze` |
 | [KSP](https://github.com/google/ksp) by Google, with ML Kit's `genai-schema-compiler` | Apache-2.0 (KSP); ML Kit Terms | Writes the schema of Gemini Nano's typed rewrite (`HCommand`) at build time; nothing of it runs in the app |

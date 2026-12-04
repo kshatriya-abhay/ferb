@@ -59,6 +59,7 @@ When adding or changing a tool's schema or default keywords (`Tool.keywords`), r
 - Model evaluations (`mise run tool-check`, `mise run bench`, `tool-check/laptop.py`) are only for tuning the tool config (see Tools), not per change.
 - The smoke test in `docs/development.md` (Testing) is run by hand on the phone, only before a release.
 - A release is published only after the exact signed APK passes `mise run rc:check` on the emulator (upgrade from the last release with its data, fresh install, cross-version, an empty crash buffer) and `rc:check phone`, with the user confirming the phone checklist. `release:publish` refuses it without a passing `.rc` record. See `docs/development.md` (Release candidates).
+- Agents drive the test emulator's UI with Google's Android CLI through `scripts/rc-ui.py` (`has`, `tap`, `wait`, `type`, `key`, `shot`), as rc:check does, and analyze builds with `mise run analyze`; every call passes `--no-metrics`, and the CLI's version is pinned (docs/development.md, Android CLI). Never the phone.
 - Build with `./gradlew --no-daemon`, as the mise tasks do. Never run `./gradlew --stop`: it stops Ferb Link's builds too.
 
 ### Credits

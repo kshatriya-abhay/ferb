@@ -31,7 +31,8 @@ SDK=${ANDROID_HOME:-$HOME/Android/Sdk}; SDK=${SDK/#\~/$HOME}
 export ANDROID_HOME=$SDK
 IMAGE="system-images;android-36;google_apis;x86_64"
 SERIAL=emulator-5554  # scripts/emu.sh's
-UI="$ROOT/scripts/rc-ui.py"
+UI="$ROOT/scripts/rc-ui.py"  # the emulator's UI, through Google's Android CLI (scripts/android-cli.sh)
+. "$ROOT/scripts/android-cli.sh"
 TOOLS=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 CERT_FILE=$ROOT/release-cert.sha256
 VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
@@ -94,6 +95,7 @@ CROSS_APK=${CROSS_APK:-$(release_apk "$LINK_REPO" ferb-link)}
 [ -n "${RC_APK_UNSIGNED_OK:-}" ] || [ "$(cert "$RC_APK")" = "$(tr -d '[:space:]' < "$CERT_FILE")" ] ||
   fail "$RC_APK isn't signed with the release key"
 
+android_cli_check || fail "rc:check drives the emulator with the android CLI"
 # --- The emulator (scripts/emu.sh: headless, the bench lock held, refused beside a loaded model). ---
 scripts/emu.sh serial >/dev/null || { scripts/emu.sh start >/dev/null; STARTED=1; }
 [ "$(scripts/emu.sh serial)" = "$SERIAL" ] || fail "No emulator at $SERIAL"
@@ -122,7 +124,7 @@ cold() { # Ferb from a cold start, with whatever it has saved
   alive "$PKG" || { echo "Ferb isn't running 5 s after a cold start"; return 1; }
 }
 chat() { # the chat, from wherever Ferb is
-  local i; for i in 1 2 3 4 5; do ui has "Ask me to do something" && return 0; a shell input keyevent KEYCODE_BACK; sleep 1; done
+  local i; for i in 1 2 3 4 5; do ui has "Ask me to do something" && return 0; ui key back; sleep 1; done
   cold && ui has "Ask me to do something" || { echo "No chat screen"; return 1; }
 }
 setup() { # setup's pages, as a first start shows them: the model, the tools, the assistant
@@ -153,7 +155,7 @@ folder() { # the notes folder and Android's picker: in Settings → Providers fr
     ui tap "Pick" || ui tap "Change" || { echo "No folder row on the Notes tool's page"; return 1; }
     if ! ui wait "USE THIS FOLDER"; then
       # The tool was on already, and the tap turned it off: on again, then pick.
-      a shell input keyevent KEYCODE_BACK; sleep 1; tool_on Notes; ui tap "Pick" || true
+      ui key back; sleep 1; tool_on Notes; ui tap "Pick" || true
     fi
   fi
   ui tap "Documents" && ui tap "$FOLDER" && ui tap "USE THIS FOLDER" && ui tap "ALLOW" ||
@@ -163,7 +165,7 @@ folder() { # the notes folder and Android's picker: in Settings → Providers fr
 ask() { # REQUEST REPLY: typed in the chat; REPLY must show (Ferb asks to turn a tool on: "Turn on")
   chat || return 1
   ui tap "Ask me to do something"
-  a shell input text "${1// /%s}"
+  ui type "$1" || { echo "Couldn't type \"$1\""; return 1; }
   ui tap "Send" || { echo "No Send"; return 1; }
   local i
   for i in $(seq 6); do
@@ -207,12 +209,12 @@ launch_all() { # every exported activity: the front door, and the assistant's sh
   alive "$PKG" || { echo "Ferb died after starting AssistActivity"; return 1; }
   # From the shell the sheet must show its box, not listen (review P2-156).
   ui has "Ask me to do something" || { echo "The assistant's sheet showed no box"; return 1; }
-  a shell input keyevent KEYCODE_BACK
+  ui key back
 }
 new_reminder() {
   ui tap "New reminder" && return 0
   # 0.2's button had no name in the accessibility tree (fixed in 590eb5a): by its place, for that
-  # baseline only.
+  # baseline only, with adb (no selector can name it).
   [ "$VERSION" = 0.2 ] || return 1
   local size w h; size=$(a shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*}; h=${size#*x}
   a shell input tap $(( w * 77 / 100 )) $(( h * 925 / 1000 )); sleep 2
