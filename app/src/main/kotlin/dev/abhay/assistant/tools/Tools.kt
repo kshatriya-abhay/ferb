@@ -290,7 +290,9 @@ object SetTimer : Tool(
     // "Remind me in 45 minutes to take the medicine" has "minute" but is a reminder: Needle 3 gave
     // timers for these at 0.68-0.75, over the bar (2026-10-24), and descriptions didn't change it.
     // So a request saying remind, without a timer word, doesn't go to timers.
-    override val ruledOutBy = """(?![\s\S]*(?<!\w)(?:timer|countdown|count\s+down))[\s\S]*?(?<!\w)remind"""
+    override val ruledOutBy = """(?![\s\S]*(?<!\w)(?:timer|countdown|count\s+down))[\s\S]*?(?<!\w)remind""" +
+        // "Push the review back by an hour" has "hour" but moves an event: set_timer took it at 0.67 (2026-12-04).
+        "|" + ChangeCues.with("push|postpone|prepone|delay|reschedule|move|shift")
 
     override fun prepare(arguments: Map<String, Any?>, env: PrepareEnv): Prepared {
         val total = (env.time ?: return Prepared.Invalid(DateGate.UNGATED)).seconds ?: return Prepared.Invalid("No length given")
@@ -852,6 +854,10 @@ object MakeCall : Tool(
     override val whyAsk = WRONG_PERSON
 
     override val keywords = listOf("call", "dial", "phone", "ring")
+
+    // "Call off the meeting" and "reschedule the call with Rahul" change an event: make_call took
+    // them at 0.24 and 0.17 (2026-12-04).
+    override val ruledOutBy = ChangeCues.with("call off|cancel|delete|reschedule|postpone|prepone|move|shift")
 
     override val schema = """
         {"name": "make_call",

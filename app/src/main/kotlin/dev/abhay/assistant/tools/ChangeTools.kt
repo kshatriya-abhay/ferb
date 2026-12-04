@@ -19,7 +19,7 @@ internal object ChangeCues {
     private const val EDGE_BEFORE = """(?<![A-Za-z])"""
     private const val EDGE_AFTER = """(?![A-Za-z])"""
     /** Verbs that change or remove what's there, not add something new. */
-    const val VERBS = """cancel|delete|remove|move|reschedule|postpone|prepone|push|shift|change|call off|turn off|switch off|hata|hatao|badal|badlo|band"""
+    const val VERBS = """cancel|delete|remove|move|reschedule|postpone|prepone|push|delay|shift|change|call off|turn off|switch off|hata|hatao|badal|badlo|band"""
 
     /** Requests with none of [verbs] anywhere: tried at the request's start ([Tool.ruledOutBy]). */
     fun without(verbs: String) = """(?![\s\S]*?$EDGE_BEFORE(?:$verbs)$EDGE_AFTER)"""
@@ -63,14 +63,25 @@ object ChangeEvent : Tool(
     // A change verb with an event's name: the verbs alone ("move the dentist to Friday") or with
     // calendar words; requests without a change verb ("add a meeting") or about an alarm aren't this tool's.
     override val keywords = listOf(
-        "cancel", "delete", "remove", "move", "reschedule", "postpone", "prepone", "push back", "shift", "change", "call off",
+        "cancel", "delete", "remove", "move", "reschedule", "postpone", "prepone", "push", "delay", "shift", "change", "call off",
         "hata", "hatao", "badal", "badlo", "meeting", "event", "appointment", "calendar",
     )
     override val ruledOutBy = ChangeCues.without("${ChangeCues.VERBS}|kar do|karo|kardo") + "|" + ChangeCues.ALARM
 
+    // Recall tuning on requests.txt's change rows (2026-12-04), 30 rows, routed as the app does:
+    // "Move, reschedule or cancel an event already in the calendar…" 16/30 (cancel, delete, postpone
+    // and prepone got confident no-calls, 0.77-0.83); the verbs in front, "Cancel, delete, move or
+    // reschedule…", 18; "Cancel or move an event already in the calendar…" 16; one parameter
+    // instead of two, 16; "Cancel, delete, move, postpone or prepone…" 26 with change_alarm's
+    // wording below (prepone 0.27, postpone 0.40); postpone named in the example instead, 26 at
+    // lower confidence. Once set_timer and make_call were ruled out for change verbs, "call off
+    // the meeting" and "push the review back" got no call (0.88, 0.06): naming them too, 28, the
+    // best ("an event or meeting" 26, adding "reschedule" 27). System facts as the app sends them
+    // changed nothing here. The second fresh set, tool-check/changes-2.txt, measures whether this
+    // fits more than these rows.
     override val schema = """
         {"name": "change_event",
-         "description": "Move, reschedule or cancel an event already in the calendar, such as move the dentist to Friday",
+         "description": "Cancel, call off, delete, move, push back, postpone or prepone an event in the calendar, such as cancel tomorrow's lunch or move the dentist to Friday",
          "parameters": {"type": "object", "properties": {
            "event": {"type": "string", "description": "The event, in the request's words, such as the dentist"},
            "to": {"type": "string", "description": "The new day or time, such as Friday at 4 pm; empty to cancel"}},
@@ -211,12 +222,19 @@ object ChangeAlarm : Tool(
     // An alarm with a word that changes or removes it, or Hinglish's "6 baje se 6:30".
     override val ruledOutBy = ChangeCues.without("${ChangeCues.VERBS}|se")
 
+    // One parameter (2026-12-04): with an optional "to" (the new time, "empty to turn it off"),
+    // Needle 3 filled it for cancels too ("to": "7 am"), as it fills every optional parameter, and
+    // scored low: "cancel my 7 am alarm" 0.29 on the desktop, 0.07 on the phone's ARM build, held
+    // back. Ferb reads both times from the request ([ChangeWords]), so the arguments only pick the
+    // tool. On the 14 alarm rows: "Turn off, cancel or move an alarm that's already set…" with
+    // both parameters 15/30 of all change rows; "Cancel, turn off or move… such as cancel my 7 am
+    // alarm or move it to 7:30" with one, 21; "Turn off, cancel or move an alarm, such as cancel my
+    // 7 am alarm" with one, 22, the best ("cancel my 7 am alarm" 0.29 → 0.35, with or without facts).
     override val schema = """
         {"name": "change_alarm",
-         "description": "Turn off, cancel or move an alarm that's already set, such as move my 7 am alarm to 7:30",
+         "description": "Turn off, cancel or move an alarm, such as cancel my 7 am alarm",
          "parameters": {"type": "object", "properties": {
-           "alarm": {"type": "string", "description": "The alarm's time, such as 7 am"},
-           "to": {"type": "string", "description": "The new time, such as 7:30 am; empty to turn it off"}},
+           "alarm": {"type": "string", "description": "The alarm's time, such as 7 am"}},
            "required": ["alarm"]}}
     """.trimIndent()
 

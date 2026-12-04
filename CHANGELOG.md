@@ -7,6 +7,7 @@
 - TalkBack names the Reminders tab's "New reminder" button; it was an unnamed button before.
 - Change events (off at first): "move the dentist to Friday", "cancel the lunch with Priya tomorrow", "kal ki meeting 4 baje kar do". Ferb finds the event, shows it before and after, and moves or deletes it in place, with Undo. Only your own events that don't repeat; ones with guests are deleted in your calendar app, so they're told.
 - Change alarms: "cancel the 7 am alarm", "move the 7:15 am alarm to 7:45", with Google Clock. A one-off alarm is turned off (a repeating one skips its next ring); a move turns it off and sets the new time. Ferb can't see your alarms, so it says what it asked the Clock, with Show alarms.
+- Change alarms and Change events understand more ways of asking: "turn off my 5 am alarm", "delete the alarm at 6", "postpone dinner with Priya to Saturday", "call off the meeting with the bank". "Push the review back by an hour" no longer starts a timer, and "call off the meeting" no longer offers a call.
 - "Change the alarm to 6" no longer sets a second alarm without asking, and "move the dentist to Friday" no longer offers a new event.
 - Setup asks for the notes folder, on a page of its own: lists (and Markdown notes) are files in it. Not now skips it, and Lists then ask for it. It isn't asked again once a folder is picked.
 - A quick second tap on a button that opens a screen (the chat's Notes icon, New reminder) no longer closes Ferb; it opened the screen twice.

@@ -318,6 +318,44 @@ none | can you remind me what the capital of Peru is
 none | reminders are annoying
 none | that reminds me of my childhood
 
+# Changing and cancelling alarms and events (2026-12-04): tuning rows for change_alarm and
+# change_event, with and without apostrophes. tool-check/changes.txt (the first fresh set) isn't
+# tuned on; changes-2.txt measures the result.
+change_alarm | cancel my 7 am alarm
+change_alarm | cancel the 7 am alarm
+change_alarm | cancel my 6:30 alarm
+change_alarm | delete my 7 am alarm
+change_alarm | delete the alarm at 6
+change_alarm | turn off my 5 am alarm
+change_alarm | turn off tomorrow's 6 am alarm
+change_alarm | turn off tomorrows 6 am alarm
+change_alarm | switch off the 8 am alarm
+change_alarm | remove the 7:15 alarm
+change_alarm | move my 7 am alarm to 7:30
+change_alarm | move the 6 am alarm to 6:30
+change_alarm | change my 7 am alarm to 8
+change_alarm | push my 6 am alarm to 6:15
+change_event | cancel tomorrow's lunch with Priya
+change_event | cancel tomorrows lunch with Priya
+change_event | cancel my dentist appointment
+change_event | delete the team meeting on Friday
+change_event | delete tomorrow's standup
+change_event | move the team meeting to 3 pm
+change_event | move my dentist appointment to next Monday
+change_event | reschedule the call with Rahul to Thursday
+change_event | push the review back by an hour
+change_event | push back the standup by 30 minutes
+change_event | prepone the meeting to 10 am
+change_event | postpone dinner with Priya to Saturday
+change_event | call off the meeting with the bank
+change_event | shift the gym session to 7 pm
+none | cancel the download
+none | delete my last message
+none | the alarm went off at 6
+show_alarms | which alarms are on
+set_alarm time=07:00 | set my alarm for 7 am tomorrow
+add_event | put the team meeting on my calendar for Friday at 3
+
 # @hi: Hindi and Hinglish, for the computer's model (Computer mode) only. Neither Needle 3 nor Jev
 # understands Hindi (the user's decision, 2026-10-16), so tool-check, laptop.py --decide and jev.py
 # skip this section (lines.py --skip hi); bench.py and laptop.py keep it, scored as its own category.

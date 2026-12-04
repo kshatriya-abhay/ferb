@@ -1,0 +1,36 @@
+# Changing and cancelling events and alarms, the second fresh set (2026-12-04): written before the
+# recall tuning on requests.txt, never used for it. Measures that tuning once (tool-check and
+# tool-check default). Run: TOOL_CHECK_REQUESTS=tool-check/changes-2.txt mise run tool-check.
+# @changes: English
+change_alarm | cancel the alarm for 5:45
+change_alarm | get rid of my 6 am alarm
+change_alarm | delete the 9:30 alarm please
+change_alarm | turn my 7:30 alarm off
+change_alarm | remove tomorrow's 4:30 alarm
+change_alarm | move the 8 am alarm to 8:15
+change_alarm | change the 6:15 alarm to 6:45
+change_alarm | can you push my 7 am alarm to 7:20
+change_event | cancel the doctor's appointment on Wednesday
+change_event | delete my 4 pm call
+change_event | cancel the yoga class tomorrow
+change_event | reschedule the dentist to next Thursday
+change_event | move lunch with Arjun to 2 pm
+change_event | push the 3 pm meeting to 5
+change_event | postpone tomorrow's review to Monday
+change_event | bring the standup forward by 15 minutes
+change_event | delay the team call by half an hour
+change_event | call off Friday's dinner with Neha
+# @near: near misses
+none | cancel my Amazon order
+none | delete the last photo I took
+none | move the app to the SD card
+none | turn off the lights
+set_volume percent=20 | change the volume to 20
+none | the meeting was moved to Monday
+none | did I cancel the alarm
+show_alarms | show me my alarms for tomorrow
+# @controls
+add_event | add a meeting with Arjun on Tuesday at 11
+add_event | schedule a call with the bank tomorrow at 4 pm
+set_alarm time=06:20 | set an alarm for 6:20
+set_alarm time=05:00 | wake me up at 5 tomorrow
