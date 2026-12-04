@@ -141,7 +141,7 @@ def main():
         categories[request] = category
     answers = dict(line.rstrip("\n").split("\t", 1) for line in sys.stdin if "\t" in line)
 
-    right = wrong_args = calls = runs = wrong_runs = 0
+    right = wrong_args = calls = runs = wrong_runs = wrong_tool_runs = 0
     confidence_sum = 0.0
     per_tool = {t: ([], []) for t in sorted(loaded)}  # tool -> (confidence of right calls, of wrong calls that skip the cues)
     # Per category: [requests, right, wrong calls]; and every call, as (confidence, right, passes the checks), for one bar for all.
@@ -177,12 +177,15 @@ def main():
         if reply.get("ms"): times.append(reply["ms"])
         if not ok:
             wrong_runs += runs_now
+            # Of those, a call to a tool the request didn't ask for (not just wrong arguments).
+            wrong_tool_runs += runs_now and not any(g["name"] == tool for g in got)
             for g in got:
                 if g["name"] in per_tool and all_cued: per_tool[g["name"]][1].append(c)
         print(f"{mark} {c:.2f}  {tool:<14} {request:<44} {json.dumps(got)[:110]}")
     print(f"\n{right}/{len(expectations)} right (tool and arguments); wrong arguments: {wrong_args}")
     print(f"calls: mean confidence when right (misses as 0) {confidence_sum / max(calls, 1):.3f}; "
-          f"{runs} of {calls} right and run at their tool's bar; wrong calls that would run: {wrong_runs}")
+          f"{runs} of {calls} right and run at their tool's bar; wrong calls that would run: {wrong_runs} "
+          f"(wrong tool: {wrong_tool_runs})")
     print(f"\n{'tool':<15}{'bar':>5}  {'runs':>7}  {'suggest':>7}  right confidences / wrong ones that pass the cues and numbers")
     for tool, (ok, bad) in per_tool.items():
         if not ok and not bad: continue

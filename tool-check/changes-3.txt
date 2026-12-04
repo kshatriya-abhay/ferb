@@ -1,0 +1,31 @@
+# Changing and cancelling events and alarms, the third fresh set (2026-12-04): written before the
+# routing fix for split phrasal verbs and idioms, and before change_event's shorter wording; never
+# tuned on. Run: TOOL_CHECK_REQUESTS=tool-check/changes-3.txt mise run tool-check.
+# @changes: English, with split verbs and idioms
+change_alarm | switch my 6 am alarm off
+change_alarm | turn the 5:30 alarm off please
+change_alarm | scrap my 8 am alarm
+change_alarm | move my 6:45 alarm up to 6:30
+change_alarm | can you shift the 7 am alarm to 7:10
+change_alarm | kill the 9 am alarm
+change_event | move the standup up to 9 am
+change_event | move the client call back to 4 pm
+change_event | bring the review forward to Wednesday
+change_event | call the dinner with Kabir off
+change_event | cancel the haircut on Saturday
+change_event | push my 11 am meeting to noon
+change_event | reschedule the parent teacher meeting to Friday
+change_event | delete tomorrow's gym session
+# @near: near misses
+none | switch the wifi off
+none | turn the music off
+none | move the photos to the cloud
+none | bring me back to the home screen
+none | the dinner was called off
+show_alarms | is my 6 am alarm still on
+none | push notifications are annoying
+# @controls
+add_event | add dinner with Kabir on Saturday at 8 pm
+set_alarm time=06:10 | set an alarm for 6:10 tomorrow
+set_timer seconds=900 | start a 15 minute timer
+show_agenda | what's on my calendar tomorrow

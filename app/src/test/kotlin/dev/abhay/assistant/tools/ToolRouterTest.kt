@@ -76,4 +76,23 @@ class ToolRouterTest {
         val on = configs + ("make_call" to configs.getValue("make_call").copy(enabled = true))
         assertThat(ToolRouter.off("call mom", on)).isEmpty()
     }
+
+    @Test
+    fun aChangeSaidWithASplitVerbOrAnIdiomGoesToTheChangeToolsNotToAddingOne() {
+        // Setting a new alarm or starting a timer, unasked, when a change was meant is the worst
+        // outcome (2026-12-04): "turn my 7:30 alarm off" ran set_alarm at 0.64 on the second fresh set.
+        for (request in listOf("turn my 7:30 alarm off", "switch the 6:15 alarm off", "get rid of my 6 am alarm", "move my 7 am alarm up to 6:40", "move the 7 am alarm back to 7:30")) {
+            assertThat(route(request)).contains("change_alarm")
+            assertThat(route(request)).doesNotContain("set_alarm")
+        }
+        for (request in listOf("bring the standup forward by 15 minutes", "move the meeting up to 3", "move the dinner back to 9", "call the lunch with Rahul off", "get rid of the 4 pm meeting")) {
+            assertThat(route(request)).contains("change_event")
+            assertThat(route(request)).containsNoneOf("set_timer", "make_call", "add_event")
+        }
+        // Adding stays adding; a light or the music turned off isn't an alarm.
+        assertThat(route("set an alarm for 6:10")).contains("set_alarm")
+        assertThat(route("set an alarm for 6:10")).doesNotContain("change_alarm")
+        assertThat(route("timer for 15 minutes")).containsExactly("set_timer")
+        assertThat(route("turn the torch off")).doesNotContain("change_alarm")
+    }
 }

@@ -355,6 +355,18 @@ none | the alarm went off at 6
 show_alarms | which alarms are on
 set_alarm time=07:00 | set my alarm for 7 am tomorrow
 add_event | put the team meeting on my calendar for Friday at 3
+# Split verbs and idioms (2026-12-04): routed to the change tools, never to set_alarm or set_timer.
+change_alarm | turn the 6 am alarm off
+change_alarm | switch my 7:15 alarm off
+change_alarm | get rid of the 5 am alarm
+change_alarm | move my 7 am alarm up to 6:45
+change_alarm | move the 6 am alarm back to 6:20
+change_event | bring the team meeting forward by an hour
+change_event | move the review up to 10 am
+change_event | move the dentist back to 6 pm
+change_event | call the meeting with the bank off
+change_event | get rid of tomorrow's standup
+set_flashlight on=false | turn the torch off
 
 # @hi: Hindi and Hinglish, for the computer's model (Computer mode) only. Neither Needle 3 nor Jev
 # understands Hindi (the user's decision, 2026-10-16), so tool-check, laptop.py --decide and jev.py

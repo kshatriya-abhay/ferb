@@ -124,7 +124,7 @@ object AddEvent : Tool(
 
     // Moving or cancelling an event is change_event's, not a new one: "move the dentist to Friday"
     // called add_event (0.17) on the fresh set before change_event (2026-11-28).
-    override val ruledOutBy = ChangeCues.with("cancel|delete|remove|move|reschedule|postpone|prepone|push back|call off|hata|hatao|badal|badlo")
+    override val ruledOutBy = ChangeCues.with("cancel|delete|remove|move|reschedule|postpone|prepone|push back|call off|hata|hatao|badal|badlo|${ChangeCues.SPLIT}")
 
     // The time is Ferb's ([DateGate]), never Needle 3's "when": it doesn't know today's date, and
     // on tool-check (2026-10-10) gave dates of its own ("Friday at 8 pm" → "2026-10-08 20:00", a

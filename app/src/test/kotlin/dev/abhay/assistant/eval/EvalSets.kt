@@ -11,8 +11,8 @@ import org.junit.Test
  */
 object EvalSets {
     /** Dev and bench sets: tuned on, scored, printed. */
-    /** changes.txt and changes-2.txt: scored and printed, but each written before what it measures and never tuned on. */
-    val OPEN = listOf("audio.txt", "changes.txt", "changes-2.txt", "datetime.txt", "datetime-v2.txt", "models.txt", "requests.txt", "suite.txt")
+    /** changes.txt, changes-2.txt and changes-3.txt: scored and printed, but each written before what it measures and never tuned on. */
+    val OPEN = listOf("audio.txt", "changes.txt", "changes-2.txt", "changes-3.txt", "datetime.txt", "datetime-v2.txt", "models.txt", "requests.txt", "suite.txt")
     /** Blind and held-out sets: never tuned on, never printed. */
     val CLOSED = listOf("content-blind.txt", "content-blind-2.txt", "datetime-blind.txt", "datetime-blind-2.txt", "rewrite-heldout.txt", "times.txt")
 

@@ -18,8 +18,15 @@ import java.util.Locale
 internal object ChangeCues {
     private const val EDGE_BEFORE = """(?<![A-Za-z])"""
     private const val EDGE_AFTER = """(?![A-Za-z])"""
+    /**
+     * Split verbs and idioms (2026-12-04): "turn my 7:30 alarm off" ran set_alarm at 0.64 on the
+     * second fresh set, setting a new alarm unasked. Up to four words may come between the verb and
+     * its particle ("call the lunch with Rahul off"); no more, so "call mum and say the party's off" isn't one.
+     */
+    const val SPLIT = """(?:turn|switch|call)(?:\s+\S+){0,4}?\s+off|bring(?:\s+\S+){0,4}?\s+forward|get rid of"""
+
     /** Verbs that change or remove what's there, not add something new. */
-    const val VERBS = """cancel|delete|remove|move|reschedule|postpone|prepone|push|delay|shift|change|call off|turn off|switch off|hata|hatao|badal|badlo|band"""
+    const val VERBS = """cancel|delete|remove|move|reschedule|postpone|prepone|push|delay|shift|change|call off|turn off|switch off|hata|hatao|badal|badlo|band|$SPLIT"""
 
     /** Requests with none of [verbs] anywhere: tried at the request's start ([Tool.ruledOutBy]). */
     fun without(verbs: String) = """(?![\s\S]*?$EDGE_BEFORE(?:$verbs)$EDGE_AFTER)"""
@@ -64,6 +71,8 @@ object ChangeEvent : Tool(
     // calendar words; requests without a change verb ("add a meeting") or about an alarm aren't this tool's.
     override val keywords = listOf(
         "cancel", "delete", "remove", "move", "reschedule", "postpone", "prepone", "push", "delay", "shift", "change", "call off",
+        // Only with a change verb (ruledOutBy): "call the lunch off", "bring the standup forward", "get rid of".
+        "call", "bring", "get rid of",
         "hata", "hatao", "badal", "badlo", "meeting", "event", "appointment", "calendar",
     )
     override val ruledOutBy = ChangeCues.without("${ChangeCues.VERBS}|kar do|karo|kardo") + "|" + ChangeCues.ALARM
@@ -74,14 +83,14 @@ object ChangeEvent : Tool(
     // reschedule…", 18; "Cancel or move an event already in the calendar…" 16; one parameter
     // instead of two, 16; "Cancel, delete, move, postpone or prepone…" 26 with change_alarm's
     // wording below (prepone 0.27, postpone 0.40); postpone named in the example instead, 26 at
-    // lower confidence. Once set_timer and make_call were ruled out for change verbs, "call off
-    // the meeting" and "push the review back" got no call (0.88, 0.06): naming them too, 28, the
-    // best ("an event or meeting" 26, adding "reschedule" 27). System facts as the app sends them
-    // changed nothing here. The second fresh set, tool-check/changes-2.txt, measures whether this
-    // fits more than these rows.
+    // lower confidence. Naming "call off" and "push back" as well got 28, but on the second fresh set
+    // (tool-check/changes-2.txt, unseen) the runs at the bar fell 4/5 -> 2/6 and confidences dropped
+    // (0.54 -> 0.35, 0.42 -> 0.23): it fitted these rows. So the shorter list, with "call off" and
+    // "push back" left to routing (ChangeCues), the manager's call. System facts as the app sends
+    // them changed nothing here.
     override val schema = """
         {"name": "change_event",
-         "description": "Cancel, call off, delete, move, push back, postpone or prepone an event in the calendar, such as cancel tomorrow's lunch or move the dentist to Friday",
+         "description": "Cancel, delete, move, postpone or prepone an event in the calendar, such as cancel tomorrow's lunch or move the dentist to Friday",
          "parameters": {"type": "object", "properties": {
            "event": {"type": "string", "description": "The event, in the request's words, such as the dentist"},
            "to": {"type": "string", "description": "The new day or time, such as Friday at 4 pm; empty to cancel"}},
