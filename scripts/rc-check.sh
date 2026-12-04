@@ -181,23 +181,30 @@ seed() { # data, through the app's own screens and requests
   setup || return 1
   folder || return 1
   tool_on Reminders || return 1
-  ask "add eggs to my shopping list" "Added eggs to Shopping" || return 1
+  # Lists on first: off (as in 0.2), "add eggs to my shopping list" reached every tool, and 0.2's
+  # Needle 3 made it a note. On, a list request reaches only the three list tools, and 0.2's
+  # tool-check answered this one with add_to_list (0.48, tool-check/results/needle3.jsonl at v0.2);
+  # below its bar it asks, and ask answers Do it. The phone's build may make it two calls ("Added
+  # milk to Shopping", then eggs), so the reply is read up to "Added milk", and kept() looks for milk.
+  tool_on Lists || return 1
+  ask "add milk and eggs to the shopping list" "Added milk" || return 1
   ask "remind me to stretch tomorrow at 10am" "I'll remind you" || return 1
 }
 history() { # the chat kept through a cold start (none before 0.2.1)
   [ "$VERSION" = 0.2 ] && return 0
   cold || return 1
   chat || return 1
-  ui has "add eggs to my shopping list" && ui has "Today" || { echo "The chat wasn't kept through a cold start"; return 1; }
+  ui has "add milk and eggs to the shopping list" && ui has "Today" || { echo "The chat wasn't kept through a cold start"; return 1; }
 }
 clean() { # the first start after an upgrade from a Ferb that kept no chat: an empty one
   chat || return 1
-  if ui has "Today" || ui has "add eggs to my shopping list"; then echo "A chat showed after the upgrade"; return 1; fi
+  if ui has "Today" || ui has "add milk and eggs to the shopping list"; then echo "A chat showed after the upgrade"; return 1; fi
 }
 kept() { # the data, after the upgrade
   chat || return 1
   ui tap "Notes" || { echo "No Notes on the chat (the notes folder was lost?)"; return 1; }
   ui wait "Shopping" || { echo "The Shopping list is gone"; return 1; }
+  a shell cat "/sdcard/Documents/$FOLDER/Shopping.md" | grep -q "milk" || { echo "The Shopping list lost its items"; return 1; }
   ui tap "Reminders"
   ui wait "Stretch" || { echo "The reminder is gone"; return 1; }
 }
