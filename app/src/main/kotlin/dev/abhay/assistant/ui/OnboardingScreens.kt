@@ -15,6 +15,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -200,10 +202,11 @@ internal fun OnboardingFlow(
                 }
             }
             Dots(pages, page)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Both buttons as tall as the taller: at the largest font, Next grows with its label.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The pages as at the start, as the back gesture reads them (review P2-149).
                 Page.previous(page, heldAtStart, folderAtStart)?.let { previous ->
-                    OutlinedButton(onClick = { page = previous }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(PageText.BACK)) }
+                    OutlinedButton(onClick = { page = previous }, Modifier.fillMaxHeight().heightIn(min = 56.dp)) { Text(stringResource(PageText.BACK)) }
                 }
                 Button(onClick = ::next, Modifier.weight(1f).heightIn(min = 56.dp), contentPadding = ButtonDefaults.MediumContentPadding) {
                     Text(when {
