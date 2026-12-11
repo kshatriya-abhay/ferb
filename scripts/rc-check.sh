@@ -167,14 +167,28 @@ ask() { # REQUEST REPLY: typed in the chat; REPLY must show (Ferb asks to turn a
   ui tap "Ask me to do something"
   ui type "$1" || { echo "Couldn't type \"$1\""; return 1; }
   ui tap "Send" || { echo "No Send"; return 1; }
-  local i
-  for i in $(seq 6); do
+  # Up to 2 minutes: the first request loads Needle 3 under ARM translation, and a busy laptop
+  # slows it (an upgrade run missed "Added milk" at ~1 minute on 2026-12-11; 4 reruns took 10 s).
+  local end=$(( $(date +%s) + 120 ))
+  while [ "$(date +%s)" -lt "$end" ]; do
     ui has "$2" && return 0
     if ui has "Turn on"; then ui tap "Turn on"; fi
     if ui has "Do it"; then ui tap "Do it"; fi
-    sleep 8
+    sleep 5
   done
-  echo "No \"$2\" after \"$1\""; return 1
+  # What the screen said instead, so a miss explains itself.
+  echo "No \"$2\" after \"$1\"; the screen: $(screen_text | cut -c1-300)"; return 1
+}
+screen_text() { # the visible texts, joined
+  android_cli layout --flat --device="$SERIAL" 2>/dev/null |
+    python3 -c '
+import json, sys
+def texts(n):
+    if isinstance(n, list): return [t for c in n for t in texts(c)]
+    if not isinstance(n, dict): return []
+    own = [n["text"]] if n.get("text") and n.get("package", "") != "com.android.systemui" else []
+    return own + texts(n.get("content", []))
+print(" | ".join(t for w in json.load(sys.stdin) if w.get("package") != "com.android.systemui" for t in texts(w)))' 2>/dev/null
 }
 seed() { # data, through the app's own screens and requests
   a shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
