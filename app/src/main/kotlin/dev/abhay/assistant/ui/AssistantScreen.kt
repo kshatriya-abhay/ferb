@@ -125,6 +125,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -214,7 +215,8 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                subtitle = { Text(subtitle(engine, usesComputer, stringResource(R.string.assistant_couldn_t_start))) },
+                // One line: at the largest font it wrapped and pushed the chat down (the UI audit, 2026-12-11).
+                subtitle = { Text(subtitle(engine, usesComputer, stringResource(R.string.assistant_couldn_t_start)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     // Notes, once there's a folder for them.
                     if (notesReady) IconButton(onClick = onOpenNotes) { Icon(painterResource(R.drawable.ic_note), contentDescription = stringResource(R.string.assistant_notes)) }

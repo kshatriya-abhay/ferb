@@ -276,7 +276,8 @@ class ToolsTest {
         assertThat(ready.summary).isEqualTo("Text Maa \u00b7 +91 98111 22222")
         assertThat(ready.detail).isEqualTo("\u201cI reached safely\u201d")
         assertThat(ready.confirm).isEqualTo("Proceed")
-        assertThat(ready.cancel).isEqualTo("Cancel")
+        // Every card's way out says "Not now", the plan's word (the UI audit, 2026-12-11: Calendar and Messages said "Cancel").
+        assertThat(ready.cancel).isEqualTo("Not now")
         assertThat(reason(SendText.prepare(mapOf("name" to "mum"), PrepareEnv(apps, contacts)))).isNotNull()
         assertThat(SendText.grounded(mapOf("name" to "Priya", "message" to "I'm running late"), "text Priya I'm running late")).isTrue()
         assertThat(SendText.grounded(mapOf("name" to "Priya", "message" to "see you at the cinema"), "text Priya")).isFalse()

@@ -183,7 +183,7 @@ object AddEvent : Tool(
         val calendar = env.calendar.target(env.calendarChoice)
             // No calendar permission: the calendar app's own new-event screen, filled in.
             ?: return Prepared.Ready(summary, detail = listOfNotNull("Opens in your calendar app, to save there", past).joinToString("\n"),
-                confirm = "Open calendar", cancel = "Cancel", needs = listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) { context -> openToSave(context, planned) }
+                confirm = "Open calendar", needs = listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) { context -> openToSave(context, planned) }
 
         // Same title too: a second "Dentist" at the same time is most likely a double (review P2-81).
         val clashes = planned.start?.let { env.calendar.overlapping(planned.begin, planned.end) }.orEmpty()
@@ -193,7 +193,7 @@ object AddEvent : Tool(
             } + if (found.size > 2) " and ${found.size - 2} more" else ""
         }
         val detail = listOfNotNull("In ${calendar.name}", clash, past).joinToString("\n")
-        return Prepared.Ready(summary, opensApp = false, detail = detail, confirm = "Add", cancel = "Cancel") { context ->
+        return Prepared.Ready(summary, opensApp = false, detail = detail, confirm = "Add") { context ->
             if (!CalendarBook.canWrite(context)) return@Ready openToSave(context, planned)
             val id = CalendarBook.add(context, calendar.id, title, planned.begin, planned.end, planned.allDay, zone)
                 ?: return@Ready Outcome.Failed("The calendar didn't take the event")

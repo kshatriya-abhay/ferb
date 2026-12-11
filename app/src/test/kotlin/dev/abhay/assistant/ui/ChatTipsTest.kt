@@ -37,11 +37,12 @@ class ChatTipsTest {
     }
 
     @Test
-    fun repliesCarryTheirTipsAtTheNewestThatShowsThem() {
+    fun detailsIsByTheInputOnceThereAreReplies() {
         val history = listOf(exchange(1, withUndo), exchange(2, waiting))
         val places = tips(history)
-        // Details, at the newest reply; nothing explains asking first or undo (the buttons say it).
-        assertThat(places).containsExactly(TipPlace(Tip.Details, 2))
+        // Details, by the input: under the newest reply it ended up between messages once the next
+        // request was sent (the UI audit, 2026-12-11). Nothing explains asking first or undo (the buttons say it).
+        assertThat(places).containsExactly(TipPlace(Tip.Details, null))
         assertThat(Tip.next(places.map { it.tip }, emptySet())).isEqualTo(Tip.Details)
     }
 

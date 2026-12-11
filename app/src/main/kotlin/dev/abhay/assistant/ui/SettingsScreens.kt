@@ -59,6 +59,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -149,7 +153,7 @@ fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenL
                     SegmentedListItem(
                         onClick = onOpenTools,
                         shapes = shapes,
-                        leadingContent = { IconBadge(R.drawable.ic_tune) },
+                        leadingContent = { IconBadge(Icons.Default.Build) },
                         supportingContent = { Text(stringResource(R.string.settings_s_of_s_on, ToolSettings.enabledNames(saved).size, Tools.all.size)) },
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                     ) { Text(stringResource(R.string.settings_tools)) }
@@ -172,7 +176,7 @@ fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenL
                 SegmentedListItem(
                     onClick = onOpenBench,
                     shapes = shapes,
-                    leadingContent = { IconBadge(R.drawable.ic_tune) },
+                    leadingContent = { IconBadge(Icons.Default.PlayArrow) },
                     supportingContent = { Text(stringResource(R.string.settings_the_bench_s_requests)) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 ) { Text(stringResource(R.string.settings_bench_debug)) }
@@ -182,7 +186,7 @@ fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenL
                     SegmentedListItem(
                         onClick = { settings.onboarding.rerun() },
                         shapes = shapes,
-                        leadingContent = { IconBadge(R.drawable.ic_tune) },
+                        leadingContent = { IconBadge(Icons.Default.Refresh) },
                         supportingContent = { Text(stringResource(R.string.settings_the_first_launch_s_pages)) },
                     ) { Text(stringResource(R.string.settings_run_setup_again)) }
                 },
@@ -212,7 +216,7 @@ fun SettingsScreen(settings: SettingsViewModel, onOpenTools: () -> Unit, onOpenL
                     SegmentedListItem(
                         onClick = onOpenLicences,
                         shapes = shapes,
-                        leadingContent = { IconBadge(R.drawable.ic_tune) },
+                        leadingContent = { IconBadge(Icons.Default.Info) },
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                     ) { Text(stringResource(R.string.ui_licences)) }
                 },
@@ -668,13 +672,21 @@ internal fun TopBar(title: String, subtitle: String? = null, onBack: () -> Unit,
 
 /** An icon in a tonal circle, for list rows; muted when [active] is false (a tool that's off). */
 @Composable
-internal fun IconBadge(@DrawableRes icon: Int, active: Boolean = true, size: Int = 40) {
+internal fun IconBadge(@DrawableRes icon: Int, active: Boolean = true, size: Int = 40) = IconBadge(painterResource(icon), active, size)
+
+/** A Material icon of the core set, in the same badge. */
+@Composable
+internal fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean = true, size: Int = 40) =
+    IconBadge(androidx.compose.ui.graphics.vector.rememberVectorPainter(icon), active, size)
+
+@Composable
+private fun IconBadge(icon: androidx.compose.ui.graphics.painter.Painter, active: Boolean, size: Int) {
     Surface(
         shape = CircleShape,
         color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(size.dp),
-    ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), contentDescription = null, Modifier.size((size * 0.5).dp)) } }
+    ) { Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, Modifier.size((size * 0.5).dp)) } }
 }
 
 @Composable
@@ -973,7 +985,8 @@ fun ProvidersScreen(settings: SettingsViewModel, onBack: () -> Unit) {
                             supportingContent = {
                                 Column {
                                     Text(offer.provider.description)
-                                    offer.missing?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                    // Red only for what stops it working; an optional app, the normal colour.
+                                    offer.missing?.let { Text(it.why, color = if (it.blocks) MaterialTheme.colorScheme.error else Color.Unspecified) }
                                 }
                             },
                             leadingContent = { RadioButton(selected = offer.provider == current, onClick = null) },

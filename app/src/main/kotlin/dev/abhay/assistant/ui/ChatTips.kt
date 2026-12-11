@@ -25,7 +25,8 @@ internal fun chatTips(history: List<Exchange>, micShown: Boolean, linkOff: Boole
     val newest = history.asReversed()
     fun at(tip: Tip, shows: (Exchange) -> Boolean) = newest.firstOrNull(shows)?.let { TipPlace(tip, it.id) }
     return listOfNotNull(
-        newest.firstOrNull()?.let { TipPlace(Tip.Details, it.id) },
+        // By the input, not under a reply: the next request's bubble would come between them.
+        TipPlace(Tip.Details, null).takeIf { history.isNotEmpty() },
         at(Tip.Fallback) { it.fallbacks.isNotEmpty() },
         TipPlace(Tip.Mic, null).takeIf { micShown },
         // Ferb Link, once: when it's off and Needle 3 has found no tool, or been unsure, a few times.

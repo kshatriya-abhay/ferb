@@ -129,7 +129,10 @@ sealed interface Resolved {
 }
 
 /** One option in Settings → Providers: [missing], what it needs that the phone hasn't, shown under it. */
-data class Offer(val provider: Provider, val missing: String? = null)
+data class Offer(val provider: Provider, val missing: Lack? = null)
+
+/** What a provider needs that the phone hasn't: [blocks] when, chosen, it can't do its tools' work without it. */
+data class Lack(val why: String, val blocks: Boolean)
 
 /** Whether a tool can run now: off (the user's switch), on, or unavailable with [Unavailable.why]. */
 sealed interface ToolState {
@@ -168,12 +171,12 @@ object Providers {
     fun offered(domain: Domain, facts: ProviderFacts): List<Offer> = when (domain) {
         // The clocks on the phone that take alarms (the user's review, 2026-11-29); the catalogue only says what each can do.
         Domain.Clock -> clocks(facts).map { Offer(it) }
-        Domain.Notes -> listOf(Offer(NotesApp, missing = NO_NOTES_APP_SHORT.takeIf { !facts.notesApp }), markdown(facts))
+        Domain.Notes -> listOf(Offer(NotesApp, missing = Lack(NO_NOTES_APP_SHORT, blocks = true).takeIf { !facts.notesApp }), markdown(facts))
         Domain.Lists -> listOf(markdown(facts))
         Domain.Calendar -> listOf(Offer(PhoneCalendar))
     }
 
-    private fun markdown(facts: ProviderFacts) = Offer(MarkdownNotes, missing = NO_OBSIDIAN.takeIf { !facts.obsidian })
+    private fun markdown(facts: ProviderFacts) = Offer(MarkdownNotes, missing = Lack(NO_OBSIDIAN, blocks = false).takeIf { !facts.obsidian })
 
     /** The provider [domain] uses: the one chosen, else the first offered; for the clock, none if it's gone. */
     fun resolve(domain: Domain, choice: ProviderChoice, facts: ProviderFacts): Resolved {

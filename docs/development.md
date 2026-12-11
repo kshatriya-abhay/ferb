@@ -105,7 +105,7 @@ Four tiers, cheapest first:
    4. Say "kal subah 7 baje alarm laga do": "Heard: …", then an alarm for 7:00 tomorrow, asked or run (Gemini Nano speech and rewrite, the date gate). Delete the alarm afterwards.
    5. Advanced → Audio processing → Whistle, say "set a timer for one minute": the timer starts.
    6. Type "remind me in 2 minutes to stretch": the reminder fires as a notification, and Snooze and Done work.
-   7. Type "Text Priya I'm running late": "Shall I do this?" (messages always ask); Cancel.
+   7. Type "Text Priya I'm running late": "Shall I do this?" (messages always ask); Not now.
    8. Advanced → Prompt rewrite → Ferb Link (Gemma 4), type "torch band karo": the torch goes off, with a laptop icon and its time. Switch off "Answer Ferb's requests" in Ferb Link and type it again: Needle 3 answers, with "On phone · turned off". Switch it back on.
    9. `adb logcat -d -b crash` and `adb logcat -d | grep -E "ClassNotFound|NoSuchMethod|NoSuchField|JSONException"` show nothing from `dev.abhay.assistant.smoke`.
 

@@ -51,7 +51,18 @@ class ProvidersTest {
     }
 
     private fun options(domain: Domain, facts: ProviderFacts) =
-        Providers.offered(domain, facts).map { it.provider.label to it.missing }
+        Providers.offered(domain, facts).map { it.provider.label to it.missing?.why }
+
+    @Test
+    fun onlyWhatStopsAProviderWorkingBlocksIt() {
+        // Settings → Providers shows a blocking lack in red, an optional one in the normal colour
+        // (the UI audit, 2026-12-11): without a notes app, notes have nowhere to go; without
+        // Obsidian, Markdown notes are still saved, they just don't open.
+        val bare = ProviderFacts(clocks = listOf(google))
+        val notes = Providers.offered(Domain.Notes, bare).associate { it.provider to it.missing?.blocks }
+        assertThat(notes).containsExactly(NotesApp, true, MarkdownNotes, false)
+        assertThat(Providers.offered(Domain.Lists, bare).single().missing?.blocks).isFalse()
+    }
 
     @Test
     fun theClocksOfferedAreTheInstalledOnesMeasuredFirst() {

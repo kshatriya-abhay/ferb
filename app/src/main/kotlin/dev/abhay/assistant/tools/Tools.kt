@@ -147,7 +147,7 @@ object SetAlarm : Tool(
                         env.remindersChanged()
                         AddReminder.added(env, reminder.id, "I'll remind you on $day at $time")
                     }.takeIf { canRemind },
-                ), cancel = "Cancel",
+                ),
                 needs = if (canRemind) emptyList() else listOf(android.Manifest.permission.POST_NOTIFICATIONS)) { set(it) }
         }
         // The clock app sets the next time it's that time of day: today if it's still ahead, else tomorrow.
@@ -895,15 +895,15 @@ object MakeCall : Tool(
         val callNeeds = listOfNotNull(Manifest.permission.CALL_PHONE.takeUnless(env.granted))
         return when (val to = Recipient.of(name, env.contacts)) {
             is Recipient.Number -> Prepared.Ready("Call ${to.number}?", choices = listOf(Choice(to.number) { call(it, to.number, to.number) }), other = openDialer,
-                cancel = "Cancel", needs = callNeeds, run = dialOnly(to.number, to.number))
+                needs = callNeeds, run = dialOnly(to.number, to.number))
             // The best match only, one tap to call; anyone else is found in the dialer.
             is Recipient.Person -> Prepared.Ready("Call \u201c$name\u201d?", choices = listOf(Choice(to.contact.name,
                 listOfNotNull(to.contact.kind, to.contact.number).joinToString(" \u00b7 ")) { call(it, to.contact.number, to.contact.name) }),
-                other = openDialer, cancel = "Cancel", needs = callNeeds, run = dialOnly(to.contact.number, to.contact.name))
+                other = openDialer, needs = callNeeds, run = dialOnly(to.contact.number, to.contact.name))
             // Without the contacts: the dialer, to find them there.
             Recipient.NoAccess -> Prepared.Ready("Call \u201c$name\u201d from the dialer", detail = NO_CONTACTS,
-                confirm = "Open dialer", cancel = "Cancel", needs = listOf(Manifest.permission.READ_CONTACTS), run = openDialer.run)
-            Recipient.NoMatch -> Prepared.Ready("No contact matches \u201c$name\u201d", confirm = "Open dialer", cancel = "Cancel", run = openDialer.run)
+                confirm = "Open dialer", needs = listOf(Manifest.permission.READ_CONTACTS), run = openDialer.run)
+            Recipient.NoMatch -> Prepared.Ready("No contact matches \u201c$name\u201d", confirm = "Open dialer", run = openDialer.run)
         }
     }
 }
@@ -954,7 +954,7 @@ object SendText : Tool(
         val message = arguments.text("message") ?: return Prepared.Invalid("No message to send")
         val draft = "\u201c$message\u201d"
         fun chooseThere(context: android.content.Context) = Tools.start(context, compose(null, message), "Message written: choose who to send it to, then send")
-        fun to(number: String, label: String, who: String) = Prepared.Ready("Text $label", detail = draft, confirm = "Proceed", cancel = "Cancel") { context ->
+        fun to(number: String, label: String, who: String) = Prepared.Ready("Text $label", detail = draft, confirm = "Proceed") { context ->
             Tools.start(context, compose(number, message), "Message written to $who: press send")
         }
         return when (val r = Recipient.of(name, env.contacts)) {
@@ -962,9 +962,9 @@ object SendText : Tool(
             is Recipient.Person -> to(r.contact.number, "${r.contact.name} \u00b7 ${r.contact.number}", r.contact.name)
             // Without the contacts: the message written in the messages app, to pick them there.
             Recipient.NoAccess -> Prepared.Ready("Write to \u201c$name\u201d in your messages app", detail = "$draft\n$NO_CONTACTS",
-                confirm = "Open messages", cancel = "Cancel", needs = listOf(Manifest.permission.READ_CONTACTS)) { chooseThere(it) }
+                confirm = "Open messages", needs = listOf(Manifest.permission.READ_CONTACTS)) { chooseThere(it) }
             Recipient.NoMatch -> Prepared.Ready("No contact matches \u201c$name\u201d: choose in your messages app", detail = draft,
-                confirm = "Open messages", cancel = "Cancel") { chooseThere(it) }
+                confirm = "Open messages") { chooseThere(it) }
         }
     }
 }
