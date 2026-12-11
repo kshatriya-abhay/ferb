@@ -79,7 +79,10 @@ class AssistSheetDeviceTest {
         // As MainActivity hands on the system's trigger (review P2-156).
         val intent = Intent(Intent.ACTION_ASSIST).setClass(app, AssistActivity::class.java).putExtra(AssistTrigger.FROM_SYSTEM, true)
         ActivityScenario.launch<AssistActivity>(intent).use { scenario ->
-            // Opened as the assistant, it starts listening at once.
+            // Opened as the assistant, it starts listening once Needle 3 is loaded: on the phone within
+            // the 5 s below, on the test emulator (ARM translation) about 18 s in, so the load is waited
+            // for first (2026-12-11: the 5 s alone failed there every time; the mic was never the problem).
+            compose.waitUntil(120_000) { app.engine.state.value is dev.abhay.assistant.engine.AssistantEngine.State.Ready }
             compose.waitUntil(5_000) { dev.abhay.assistant.ui.ChatSession.state.value.voice is dev.abhay.assistant.ui.AssistantViewModel.Voice.Recording }
             scenario.moveToState(Lifecycle.State.CREATED)
             compose.waitUntil(5_000) { dev.abhay.assistant.ui.ChatSession.state.value.voice == null }
