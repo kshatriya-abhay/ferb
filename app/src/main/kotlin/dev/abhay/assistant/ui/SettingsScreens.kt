@@ -482,7 +482,9 @@ fun ToolConfigScreen(settings: SettingsViewModel, name: String, onOpenKeywords: 
             if (tool.permissions.isNotEmpty()) PermissionsCard(tool)
             Group(listOf(
                 { shapes ->
-                    SwitchRow("Use this tool", checked = config.enabled, shapes = shapes) { on ->
+                    // Off, the rows below are greyed: say why, so the page reads as off, not broken (the UI audit, 2026-12-11).
+                    SwitchRow("Use this tool", checked = config.enabled, shapes = shapes,
+                        note = "Off: Ferb won't use it. Turn it on to change when it asks first.".takeIf { !config.enabled }) { on ->
                         if (on) askPermissions.run(tool.permissions)
                         change { it.copy(enabled = on) }
                     }
@@ -779,12 +781,12 @@ private fun PermissionsCard(tool: Tool) {
  * checkable ListItem fills checked rows with a tint, which read as a highlight, not a setting.
  */
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, shapes: ListItemShapes, enabled: Boolean = true, warning: String? = null, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, checked: Boolean, shapes: ListItemShapes, enabled: Boolean = true, warning: String? = null, note: String? = null, onChange: (Boolean) -> Unit) {
     SegmentedListItem(
         onClick = { onChange(!checked) },
         shapes = shapes,
         enabled = enabled,
-        supportingContent = warning?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+        supportingContent = warning?.let { { Text(it, color = MaterialTheme.colorScheme.error) } } ?: note?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
     ) { Text(title) }
 }
