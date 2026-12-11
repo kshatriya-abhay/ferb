@@ -137,9 +137,10 @@ fun AssistSheet(viewModel: AssistantViewModel, opened: Int, onOpenChat: () -> Un
     val recording = state.voice is AssistantViewModel.Voice.Recording
     ModalBottomSheet(onDismissRequest = { viewModel.discardRecording(); onDismiss() }, sheetState = sheet) {
         val maxConversation = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
-        // Above the keyboard as a whole, the conversation giving way first: in landscape the bar alone
-        // was pushed under the keyboard (the UI audit, 2026-12-11).
+        // Above the keyboard as a whole, the header and conversation giving way to the bar: in
+        // landscape the bar was under the keyboard, then squashed (the UI audit, 2026-12-11).
         Column(Modifier.fillMaxWidth().imePadding().padding(bottom = 8.dp)) {
+          Column(Modifier.weight(1f, fill = false)) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = ::openChat, Modifier.size(48.dp)) { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = stringResource(OPEN_CHAT)) }
@@ -182,6 +183,7 @@ fun AssistSheet(viewModel: AssistantViewModel, opened: Int, onOpenChat: () -> Un
                     Thinking(state.asking, still = state.transcribing)
                 }
             }
+          }
             BatterySaverBanner(pipeline.audio, powerSave, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.padding(4.dp))
             // The bar, pinned under the conversation, above the keyboard.
