@@ -66,7 +66,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -180,7 +179,7 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
     // The mic, unless audio processing is off (Settings → How Ferb understands you).
     val micAvailable = Mic.shows(pipeline.audio)
     // The one tip to show, if any, among those whose thing is on screen.
-    val startScreen = engine is AssistantEngine.State.Ready && state.history.isEmpty() && state.past.isEmpty() && state.pending == null
+    val ready = takesRequests(engine)
     val places = chatTips(state.history, micShown = state.voice == null && micAvailable,
         linkOff = linkStatus == LinkStatus.NotInstalled || linkStatus == LinkStatus.NotSetUp)
     val tip = Tip.next(places.map { it.tip }, onboarding.seen)?.let { t -> places.first { it.tip == t } }
@@ -239,12 +238,11 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
     ) { padding ->
         // The keyboard replaces the navigation-bar inset rather than adding to it.
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            when (val e = engine) {
-                AssistantEngine.State.Loading -> Loading(Modifier.weight(1f))
-                is AssistantEngine.State.Failed -> Failed(e.message, viewModel::retry, Modifier.weight(1f))
-                is AssistantEngine.State.Ready ->
-                    if (startScreen) Welcome(enabled, onTry = { viewModel.send(it) }, Modifier.weight(1f))
-                    else History(state, viewModel, onDetails = { seen(Tip.Details); details = it }, Modifier.weight(1f), tip = tip, onTipSeen = seen,
+            val hasChat = state.history.isNotEmpty() || state.past.isNotEmpty() || state.pending != null
+            when (chatBody(engine, hasChat)) {
+                ChatBody.Failed -> Failed((engine as AssistantEngine.State.Failed).message, viewModel::retry, Modifier.weight(1f))
+                ChatBody.Welcome -> Welcome(enabled, ready, onTry = { viewModel.send(it) }, Modifier.weight(1f))
+                ChatBody.History -> History(state, viewModel, onDetails = { seen(Tip.Details); details = it }, Modifier.weight(1f), tip = tip, onTipSeen = seen,
                         onTurnOn = { id, tool ->
                             val missing = Tools.byName(tool)?.permissions.orEmpty().filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
                             if (missing.isEmpty()) viewModel.turnOn(id, tool)
@@ -275,11 +273,13 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
                     })
             }
             HoldFerbLink(viewModel.link, usesComputer)
+            // While Needle 3 loads: the chat is there to read; the box waits (the UI audit, 2026-12-11).
+            if (engine == AssistantEngine.State.Loading) GettingReady(Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
             // Refused: typing still works. Once Android won't ask again, the mic opens Ferb's settings page.
             val mic = rememberPermissionFlow { granted ->
                 if (Manifest.permission.RECORD_AUDIO in granted) viewModel.startRecording() else viewModel.notify("Ferb needs the microphone.")
             }
-            InputBar(state, ready = engine is AssistantEngine.State.Ready, onChange = viewModel::onInputChange, onSend = { viewModel.send() },
+            InputBar(state, ready = ready, onChange = viewModel::onInputChange, onSend = { viewModel.send() },
                 // While a step uses the computer, a tap on the box wakes its model while the request is typed.
                 onFocus = { if (usesComputer) viewModel.wakeComputer() },
                 mic = micAvailable,
@@ -294,16 +294,33 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
     details?.let { DetailsSheet(it, onDismiss = { details = null }) }
 }
 
+/** Loading, it says where Ferb runs too: "Getting ready…" is by the box. */
 private fun subtitle(engine: AssistantEngine.State, usesComputer: Boolean, couldntStart: String) = when (engine) {
-    AssistantEngine.State.Loading -> "Getting ready…"
     is AssistantEngine.State.Failed -> couldntStart
-    is AssistantEngine.State.Ready -> if (usesComputer) "On this phone · your computer helps" else "On this phone · offline"
+    AssistantEngine.State.Loading, is AssistantEngine.State.Ready -> if (usesComputer) "On this phone · your computer helps" else "On this phone · offline"
 }
 
+/** What the chat shows above the box. */
+internal enum class ChatBody { Welcome, History, Failed }
+
+/** The kept chat, or the start screen, whether or not Needle 3 has loaded: only the box waits for it. */
+internal fun chatBody(engine: AssistantEngine.State, hasChat: Boolean): ChatBody = when {
+    engine is AssistantEngine.State.Failed -> ChatBody.Failed
+    hasChat -> ChatBody.History
+    else -> ChatBody.Welcome
+}
+
+/** Whether a request can be sent: Needle 3 is loaded. */
+internal fun takesRequests(engine: AssistantEngine.State) = engine is AssistantEngine.State.Ready
+
+/** Over the box while Needle 3 loads: small, as the chat above is readable meanwhile. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Loading(modifier: Modifier) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ContainedLoadingIndicator(Modifier.size(80.dp)) }
+private fun GettingReady(modifier: Modifier) {
+    Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        LoadingIndicator(Modifier.size(24.dp))
+        Text("Getting ready…", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -322,7 +339,7 @@ private val WELCOME = listOf(SetAlarm, ShowAgenda, SendText, GetDirections, Flas
 /** Before the first request: what to say, as chips with the tools' icons. Scrolls when the screen is short. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Welcome(enabled: List<String>, onTry: (String) -> Unit, modifier: Modifier) {
+private fun Welcome(enabled: List<String>, ready: Boolean, onTry: (String) -> Unit, modifier: Modifier) {
     val tools = (WELCOME + Tools.all).distinct().filter { it.name in enabled }.take(5)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         Column(
@@ -342,6 +359,8 @@ private fun Welcome(enabled: List<String>, onTry: (String) -> Unit, modifier: Mo
                     val example = tool.examples.first()
                     SuggestionChip(
                         onClick = { onTry(example) },
+                        // Each sends its request: not before Needle 3 is ready.
+                        enabled = ready,
                         label = { Text(example) },
                         icon = { Icon(painterResource(tool.icon), contentDescription = null, Modifier.size(18.dp)) },
                     )
