@@ -137,7 +137,8 @@ class ChatActivity : ComponentActivity() {
                     when (screen) {
                         // Setup is onboarding's, not the chat's: its root here is the chat.
                         Page.Assistant, Page.Setup -> AssistantScreen(viewModel, onOpenSettings = { open(Page.Settings) },
-                            onOpenLink = { stack = stack.pushed(Page.Settings, Page.Link, from = screen) }, onOpenNotes = { open(Page.Notes) })
+                            onOpenLink = { stack = stack.pushed(Page.Settings, Page.Link, from = screen) }, onOpenNotes = { open(Page.Notes) },
+                            onOpenTools = { stack = stack.pushed(Page.Settings, Page.Tools, from = screen) })
                         Page.Notes, Page.Reminders -> NotesScreen(viewModel, onOpen = { showNote(it) }, onBack = back,
                             tab = if (screen == Page.Reminders) NotesTab.Reminders else NotesTab.Notes,
                             // The page beneath becomes the Reminders tab, so Save or Back lands there.

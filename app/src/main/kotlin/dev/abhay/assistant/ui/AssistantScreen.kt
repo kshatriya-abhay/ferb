@@ -156,7 +156,7 @@ import androidx.compose.runtime.rememberUpdatedState
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, onOpenLink: () -> Unit = onOpenSettings, onOpenNotes: () -> Unit = {}) {
+fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, onOpenLink: () -> Unit = onOpenSettings, onOpenNotes: () -> Unit = {}, onOpenTools: () -> Unit = onOpenSettings) {
     val engine by viewModel.engine.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val enabled by viewModel.enabledTools.collectAsStateWithLifecycle()
@@ -242,7 +242,7 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
             when (chatBody(engine, hasChat)) {
                 ChatBody.Failed -> Failed((engine as AssistantEngine.State.Failed).message, viewModel::retry, Modifier.weight(1f))
                 ChatBody.Welcome -> Welcome(enabled, ready, onTry = { viewModel.send(it) }, Modifier.weight(1f))
-                ChatBody.History -> History(state, viewModel, onDetails = { seen(Tip.Details); details = it }, Modifier.weight(1f), tip = tip, onTipSeen = seen,
+                ChatBody.History -> History(state, viewModel, onDetails = { seen(Tip.Details); details = it }, Modifier.weight(1f), tip = tip, onTipSeen = seen, onOpenTools = onOpenTools,
                         onTurnOn = { id, tool ->
                             val missing = Tools.byName(tool)?.permissions.orEmpty().filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
                             if (missing.isEmpty()) viewModel.turnOn(id, tool)
@@ -385,6 +385,7 @@ private fun History(
     onTurnOn: (Long, String) -> Unit = { _, _ -> },
     onAllow: (Long, List<String>) -> Unit = { _, _ -> },
     onTipSeen: (Tip) -> Unit = {},
+    onOpenTools: () -> Unit = {},
 ) {
     val list = rememberLazyListState()
     val context = LocalContext.current
@@ -443,6 +444,7 @@ private fun History(
                                 onDetails = { onDetails(exchange) },
                                 onTurnOn = { tool -> onTurnOn(exchange.id, tool) },
                                 onAllow = { needs -> onAllow(exchange.id, needs) },
+                                onOpenTools = onOpenTools,
                             )
                             tip?.takeIf { it.exchange == exchange.id }?.let { TipCard(it.tip, onDismiss = { onTipSeen(it.tip) }) }
                         }
@@ -585,6 +587,8 @@ internal fun ReplyBubble(
     onDetails: () -> Unit,
     onTurnOn: (String) -> Unit = {},
     onAllow: (List<String>) -> Unit = {},
+    /** "What I can do", under a reply no tool did: Settings → Tools. */
+    onOpenTools: () -> Unit = {},
 ) {
     val reply = exchange.reply
     val asking = exchange.calls.any { it.status == Status.Waiting }
@@ -602,7 +606,12 @@ internal fun ReplyBubble(
                 exchange.nothingAsked -> Text(stringResource(NOTHING_ASKED), style = MaterialTheme.typography.bodyLarge)
                 // A tool the request names whose provider can't do it: why.
                 exchange.unavailable != null -> Text(exchange.unavailable.text, style = MaterialTheme.typography.bodyLarge)
-                exchange.calls.isEmpty() -> Text(stringResource(R.string.assistant_i_can_t_do_that), style = MaterialTheme.typography.bodyLarge)
+                // A way forward, no promises: other words, or the tools there are (the UI audit, 2026-12-11).
+                exchange.calls.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.assistant_i_can_t_do_that), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.assistant_cant_do_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AssistChip(onClick = onOpenTools, label = { Text(stringResource(R.string.assistant_what_i_can_do)) })
+                }
                 asking && !choosing -> Text(stringResource(R.string.assistant_shall_i_do_this), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             exchange.calls.forEachIndexed { i, call ->

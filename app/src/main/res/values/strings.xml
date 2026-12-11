@@ -13,6 +13,8 @@
     <string name="assistant_something_went_wrong_try_again">Something went wrong. Try again.</string>
     <string name="assistant_s_is_off">%1$s is off.</string>
     <string name="assistant_i_can_t_do_that">I can\'t do that yet.</string>
+    <string name="assistant_cant_do_hint">Try saying it another way, or see what I can do.</string>
+    <string name="assistant_what_i_can_do">What I can do</string>
     <string name="assistant_shall_i_do_this">Shall I do this?</string>
     <string name="assistant_turn_on">Turn on</string>
     <string name="assistant_spoken_heard_s">Spoken. Heard: “%1$s”</string>

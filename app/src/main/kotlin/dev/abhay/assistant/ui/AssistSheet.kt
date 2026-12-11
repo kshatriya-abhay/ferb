@@ -174,6 +174,7 @@ fun AssistSheet(viewModel: AssistantViewModel, opened: Int, onOpenChat: () -> Un
                         onDetails = ::openChat,
                         onTurnOn = { openChat() },
                         onAllow = { openChat() },
+                        onOpenTools = ::openChat,
                     )
                 }
                 state.pending?.let { request ->

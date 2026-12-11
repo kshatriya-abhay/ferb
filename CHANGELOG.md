@@ -16,6 +16,7 @@
 - Easier to use: in Settings → Tools, TalkBack names each tool's switch (it said only "Switch"); a day's events, list items and Chat history's choices are full-size touch targets; setup's Start and Next keep their labels at the largest font; in landscape, the keyboard no longer hides the assistant sheet's text box; a kept reply's list looks the same as when it was new.
 - Clearer screens: red text is kept for what stops a tool working; "Needs Obsidian to open its notes" and the Notes tab's "doesn't look like an Obsidian vault" are in the normal colour, as notes are still saved. Every card that asks first says "Not now" (Calendar, Calls, Messages and the alarm-or-reminder card said "Cancel"). "Tap a reply to see what Ferb understood" sits above the text box, not between messages. Settings' rows have their own icons. The chat's "On this phone · offline" stays on one line at the largest font.
 - Opening Ferb shows your kept chat (or the start screen) at once, with a small "Getting ready…" above the text box while the model loads; before, a large loading shape hid the chat for up to half a minute. The box and the start screen's suggestions wait until Ferb is ready.
+- "I can't do that yet." now says what to try: other words, or **What I can do**, which opens Settings → Tools.
 
 ## 0.2
 
