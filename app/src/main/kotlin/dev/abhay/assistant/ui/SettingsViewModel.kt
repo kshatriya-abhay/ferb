@@ -1,6 +1,13 @@
 package dev.abhay.assistant.ui
 
 import android.app.Application
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import dev.abhay.assistant.voice.ModelGet
+import dev.abhay.assistant.voice.ModelStore
+import dev.abhay.assistant.voice.OptionalModel
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
@@ -52,6 +59,66 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
     fun linkChanged(status: LinkStatus, heard: Boolean? = null) = steps.linkChanged(app.linkState(status), heard)
     fun setAudio(step: AudioStep) = steps.setAudio(step)
+
+    /** Shruti's file is on this phone. */
+    val shruti: StateFlow<Boolean> = steps.shruti
+    /** Getting Shruti onto the phone (Settings → Audio processing), or null when that isn't open. */
+    val shrutiGet: StateFlow<ModelGet?> get() = _shrutiGet
+    private val _shrutiGet = MutableStateFlow<ModelGet?>(null)
+    /** The file picked, kept only to offer deleting it once copied. */
+    private var picked: Uri? = null
+
+    fun getShruti() { _shrutiGet.value = ModelGet.Start }
+    fun closeShrutiGet() { _shrutiGet.value = null; picked = null }
+
+    /**
+     * Copies the picked [uri] in, checked against Shruti's pinned size and SHA-256 ([ModelStore]);
+     * once it's in, Shruti hears. The picked file is read once and not kept.
+     */
+    fun importShruti(uri: Uri) {
+        val model = OptionalModel.Shruti
+        _shrutiGet.value = ModelGet.Copying(0, null)
+        viewModelScope.launch(Dispatchers.IO) {
+            val resolver = app.contentResolver
+            val (name, size, canDelete) = describePick(uri)
+            _shrutiGet.value = ModelGet.Copying(0, size)
+            val result = try {
+                app.models.import(model, size, name, progress = { _shrutiGet.value = ModelGet.Copying(it, size) }) {
+                    resolver.openInputStream(uri) ?: throw java.io.IOException("the file couldn't be opened")
+                }
+            } catch (e: SecurityException) {
+                ModelStore.Import.Failed(e.message ?: "not allowed")
+            }
+            if (result is ModelStore.Import.Done) {
+                picked = uri
+                steps.shrutiChecked(installed = true)
+                steps.setAudio(AudioStep.Shruti)
+            }
+            _shrutiGet.value = ModelGet.after(model, result, canDelete)
+        }
+    }
+
+    /** The picked file's name, size and whether its provider lets Ferb delete it. */
+    private fun describePick(uri: Uri): Triple<String?, Long?, Boolean> = runCatching {
+        app.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return@use null
+            fun col(name: String) = c.getColumnIndex(name).takeIf { it >= 0 }
+            val name = col(OpenableColumns.DISPLAY_NAME)?.let { c.getString(it) }
+            val size = col(OpenableColumns.SIZE)?.takeIf { !c.isNull(it) }?.let { c.getLong(it) }
+            val flags = col(DocumentsContract.Document.COLUMN_FLAGS)?.let { c.getInt(it) } ?: 0
+            Triple(name, size, flags and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0)
+        }
+    }.getOrNull() ?: Triple(null, null, false)
+
+    /** Deletes the downloaded copy Shruti was copied from, as offered once it's in. */
+    fun deleteShrutiDownload() {
+        val uri = picked ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val deleted = runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }.getOrDefault(false)
+            picked = null
+            _shrutiGet.value = ModelGet.Ready(canDelete = false, deleted = deleted)
+        }
+    }
     fun setRewrite(step: RewriteStep) = steps.setRewrite(step)
     fun setTools(step: ToolStep) = steps.setTools(step)
     /** Gemini Nano's setup (Settings → Gemini Nano): what's on the phone, and download progress. */

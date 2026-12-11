@@ -270,6 +270,9 @@ data class Availability(
         }
     }
 
+    /** Whether picking [step] first gets it onto the phone (Shruti, before its file is added). */
+    fun toGet(step: Step): Boolean = step == AudioStep.Shruti && !shruti
+
     /** Why [step] can't be picked now, or null when it can. */
     fun reason(step: Step): String? = when (step) {
         is AudioStep -> when (step) {

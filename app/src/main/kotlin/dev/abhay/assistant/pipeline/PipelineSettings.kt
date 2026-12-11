@@ -97,15 +97,17 @@ class PipelineSettings(context: Context) {
 
     /** Whether Shruti's file is on this phone: at start, and after it's added or found gone. */
     fun shrutiChecked(installed: Boolean) {
-        shrutiHere = installed
+        _shruti.value = installed
         refreshEar()
     }
 
-    private var shrutiHere = false
+    private val _shruti = MutableStateFlow(false)
+    /** Shruti's file is on this phone, as last checked. */
+    val shruti: StateFlow<Boolean> = _shruti.asStateFlow()
 
     /** The phone's own hearer: Shruti once picked (the last of the two picked) and still here, else Whistle. */
     private fun refreshEar() {
-        val ear = if (shrutiHere && prefs.getString(KEY_PHONE_EAR, null) == AudioStep.Shruti.id) AudioStep.Shruti else AudioStep.Whistle
+        val ear = if (_shruti.value && prefs.getString(KEY_PHONE_EAR, null) == AudioStep.Shruti.id) AudioStep.Shruti else AudioStep.Whistle
         if (ear != _abilities.value.phoneEar) {
             _abilities.value = _abilities.value.copy(phoneEar = ear)
             update()

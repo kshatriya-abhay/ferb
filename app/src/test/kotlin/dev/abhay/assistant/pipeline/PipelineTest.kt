@@ -175,6 +175,10 @@ class PipelineTest {
         assertThat(Availability().hidden(AudioStep.Shruti)).isFalse()
         assertThat(Availability(shruti = false).reason(AudioStep.Shruti)).isEqualTo("Not on this phone yet · Get it (30 MB)")
         assertThat(Availability(shruti = true).reason(AudioStep.Shruti)).isNull()
+        // Picking it before then starts getting it.
+        assertThat(Availability(shruti = false).toGet(AudioStep.Shruti)).isTrue()
+        assertThat(Availability(shruti = true).toGet(AudioStep.Shruti)).isFalse()
+        assertThat(Availability(shruti = false).toGet(AudioStep.Whistle)).isFalse()
     }
 
     @Test
