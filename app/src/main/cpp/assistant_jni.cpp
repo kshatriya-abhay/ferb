@@ -11,7 +11,12 @@
 #include <android/asset_manager_jni.h>
 #include <android/log.h>
 
+#include <cerrno>
 #include <cstring>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <string>
 #include <vector>
 
@@ -74,6 +79,40 @@ Java_dev_abhay_assistant_engine_Needle_nativeLoadAsset(JNIEnv* env, jobject, job
     __android_log_print(ANDROID_LOG_INFO, kTag, "loading %s: %lld bytes", name.get(), static_cast<long long>(size));
     const int result = needle_load(static_cast<const unsigned char*>(data), static_cast<unsigned long long>(size));
     AAsset_close(asset);
+    if (result < 0) {
+        throwIllegalState(env, "needle_load failed: " + lastError());
+        return 0;
+    }
+    return needle_models();
+}
+
+// Loads a .cact model from a file (an optional model the user added, in the app's own storage),
+// mapped for the length of the call: needle_load keeps its own copy. Returns the kinds now loaded.
+// Throws IllegalStateException. A speech model replaces the one loaded before.
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_abhay_assistant_engine_Needle_nativeLoadFile(JNIEnv* env, jobject, jstring path) {
+    Utf8 name(env, path);
+    const int fd = open(name.get(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        throwIllegalState(env, std::string("cannot open ") + name.get() + ": " + strerror(errno));
+        return 0;
+    }
+    struct stat info {};
+    if (fstat(fd, &info) != 0 || info.st_size <= 0) {
+        close(fd);
+        throwIllegalState(env, std::string("cannot read ") + name.get());
+        return 0;
+    }
+    const size_t size = static_cast<size_t>(info.st_size);
+    void* data = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if (data == MAP_FAILED) {
+        throwIllegalState(env, std::string("cannot map ") + name.get() + ": " + strerror(errno));
+        return 0;
+    }
+    __android_log_print(ANDROID_LOG_INFO, kTag, "loading %s: %zu bytes", name.get(), size);
+    const int result = needle_load(static_cast<const unsigned char*>(data), static_cast<unsigned long long>(size));
+    munmap(data, size);
     if (result < 0) {
         throwIllegalState(env, "needle_load failed: " + lastError());
         return 0;

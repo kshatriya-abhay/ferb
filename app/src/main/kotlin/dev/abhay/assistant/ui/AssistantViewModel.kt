@@ -1,5 +1,6 @@
 package dev.abhay.assistant.ui
 
+import dev.abhay.assistant.engine.SpeechModel
 import dev.abhay.assistant.request.CallQueue
 import dev.abhay.assistant.request.CallState
 import dev.abhay.assistant.request.Status
@@ -629,13 +630,13 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private suspend fun whistle(clip: Voice.Recorded, pcm: FloatArray, fallbacks: List<Fallback>) {
         val heard = try {
-            Result.success(assistant.engine.transcribe(pcm))
+            Result.success(assistant.engine.transcribe(pcm, SpeechModel.Whistle))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
-        heard.getOrNull()?.let { Log.i(TAG, "Whistle: ${it.audioMs} ms of audio in ${it.ms} ms (load ${assistant.engine.whistleLoaded} ms)") }
+        heard.getOrNull()?.let { Log.i(TAG, "Whistle: ${it.audioMs} ms of audio in ${it.ms} ms (load ${assistant.engine.speechLoadMs} ms)") }
         _state.update { it.copy(transcribing = false) }
         when (val next = PhoneVoice.of(heard)) {
             is PhoneVoice.Failed ->

@@ -23,9 +23,30 @@ import java.util.Locale
  * desktop: a second init replaces the tool set, and answers match a fresh start); [complete] does
  * so when a request is routed to other tools.
  *
- * Whistle (Phone-mode voice) loads beside it on the first spoken request and stays loaded too: the
- * engine holds one text and one speech model, and has no unload.
+ * The speech model ([SpeechModel]: Whistle, or Shruti once the user has added it) loads beside it on
+ * the first spoken request and stays loaded too: the engine holds one text and one speech model,
+ * and has no unload. Another speech model's load replaces it (checked on the laptop, 2026-12-11).
  */
+/**
+ * A speech model the engine hears with, and the language it's asked for: Whistle hears English only;
+ * Shruti (a file the user added, [dev.abhay.assistant.voice.ModelStore]) is left to detect Hindi or
+ * English, as "en" garbles its Hindi and "hi" writes English in Devanagari (2026-12-11).
+ */
+sealed interface SpeechModel {
+    val title: String
+    val language: String?
+
+    data object Whistle : SpeechModel {
+        override val title = "Whistle"
+        override val language = "en"
+    }
+
+    data class Shruti(val file: java.io.File) : SpeechModel {
+        override val title = "Shruti"
+        override val language: String? = null
+    }
+}
+
 class AssistantEngine(
     private val context: Context,
     /** The native engine; [NeedleCalls] (JNI) in the app, a fake in tests. */
@@ -93,24 +114,31 @@ class AssistantEngine(
         native.complete(request)
     }
 
-    private var whistleLoadMs: Long? = null
-
-    /** How long Whistle took to load, once it has. */
-    val whistleLoaded get() = whistleLoadMs
+    /** The speech model loaded now, if any, and how long its load took. */
+    var speechLoaded: SpeechModel? = null
+        private set
+    var speechLoadMs: Long? = null
+        private set
 
     /**
-     * What Whistle hears in [pcm] (16 kHz mono float, at most 30 s), in English: Needle 3's tools
-     * are English, and Hindi or Hinglish speech goes to the computer. Loads Whistle the first time.
+     * What [model] hears in [pcm] (16 kHz mono float, at most 30 s), in its language ([SpeechModel.language]).
+     * Loads it first when another one (or none) is loaded.
      */
-    suspend fun transcribe(pcm: FloatArray): Heard = lock.withLock {
-        if (whistleLoadMs == null) withContext(NonCancellable) {
-            // As Needle 3's load: finished and recorded together, so a cancel never loads it twice.
+    suspend fun transcribe(pcm: FloatArray, model: SpeechModel): Heard = lock.withLock {
+        if (speechLoaded != model) withContext(NonCancellable) {
+            // As Needle 3's load: finished and recorded together, so a cancel never loads it twice. A
+            // failed load may already have dropped the model before, so neither counts as loaded.
+            speechLoaded = null
             val started = clock()
-            native.load(WHISTLE_ASSET)
-            whistleLoadMs = clock() - started
+            when (model) {
+                SpeechModel.Whistle -> native.load(WHISTLE_ASSET)
+                is SpeechModel.Shruti -> native.loadFile(model.file.path)
+            }
+            speechLoadMs = clock() - started
+            speechLoaded = model
         }
         val started = clock()
-        val json = native.transcribe(pcm, "en")
+        val json = native.transcribe(pcm, model.language)
         Heard.parse(json, clock() - started, pcm.size * 1000L / PcmRecorder.SAMPLE_RATE)
     }
 

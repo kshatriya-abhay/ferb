@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.abhay.assistant.bench.PhoneBench
+import dev.abhay.assistant.engine.SpeechModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -78,7 +79,7 @@ class PhoneBenchTest {
                 val wav = java.io.File(bench.dir, e.getString("id") + ".wav").takeIf { it.exists() } ?: continue
                 val bytes = dev.abhay.assistant.bench.VoiceBench.readPcm16(wav)
                 val pcm = FloatArray(bytes.size / 2) { i -> ((bytes[2 * i].toInt() and 0xff) or (bytes[2 * i + 1].toInt() shl 8)).toShort() / 32768f }
-                val heard = app.engine.transcribe(pcm)
+                val heard = app.engine.transcribe(pcm, SpeechModel.Whistle)
                 out.appendText(org.json.JSONObject().put("id", e.getString("id")).put("text", heard.text).put("ms", heard.ms).toString() + "\n")
             }
         }

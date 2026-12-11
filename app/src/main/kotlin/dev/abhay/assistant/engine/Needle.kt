@@ -25,6 +25,11 @@ object Needle {
         withContext(engine) { nativeLoadAsset(assets, path) }
     }
 
+    /** Loads the model in the file at [path] (one the user added); a speech model replaces the one loaded. */
+    suspend fun loadFile(path: String) {
+        withContext(engine) { nativeLoadFile(path) }
+    }
+
     /**
      * Gives the model its system facts (e.g. "date: …") and tools (a JSON array of schemas),
      * replacing any it had. Returns the length of that prefix in tokens.
@@ -43,6 +48,7 @@ object Needle {
     }
 
     private external fun nativeLoadAsset(assets: AssetManager, path: String): Int
+    private external fun nativeLoadFile(path: String): Int
     private external fun nativeInit(systemPrompt: String, toolsJson: String): Int
     private external fun nativeReset()
     private external fun nativeComplete(input: String, maxNewTokens: Int): ByteArray
@@ -52,6 +58,7 @@ object Needle {
 /** What [AssistantEngine] asks of the native engine: a seam, so the engine's own rules run in JVM tests. */
 interface EngineCalls {
     suspend fun load(asset: String)
+    suspend fun loadFile(path: String)
     suspend fun init(systemFacts: String, toolsJson: String): Int
     suspend fun complete(request: String): String
     suspend fun transcribe(pcm: FloatArray, language: String?): String
@@ -60,6 +67,7 @@ interface EngineCalls {
 /** [EngineCalls] through JNI ([Needle]), the models read from [context]'s assets. */
 class NeedleCalls(private val context: android.content.Context) : EngineCalls {
     override suspend fun load(asset: String) { Needle.loadAsset(context.assets, asset) }
+    override suspend fun loadFile(path: String) { Needle.loadFile(path) }
     override suspend fun init(systemFacts: String, toolsJson: String) = Needle.init(systemFacts, toolsJson)
     override suspend fun complete(request: String) = Needle.complete(request)
     override suspend fun transcribe(pcm: FloatArray, language: String?) = Needle.transcribe(pcm, language)

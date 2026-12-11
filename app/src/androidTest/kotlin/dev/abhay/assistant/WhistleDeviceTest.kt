@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import dev.abhay.assistant.engine.NeedleReply
+import dev.abhay.assistant.engine.SpeechModel
 import dev.abhay.assistant.tools.SetTimer
 import dev.abhay.assistant.tools.Tools
 import dev.abhay.assistant.voice.PcmRecorder
@@ -44,15 +45,15 @@ class WhistleDeviceTest {
         val needle = memory()
 
         assertThat(SpeechCheck.mayHoldSpeech(clip!!)).isTrue()
-        val first = app.engine.transcribe(clip)
+        val first = app.engine.transcribe(clip, SpeechModel.Whistle)
         val both = memory()
-        val runs = (1..3).map { app.engine.transcribe(clip).ms }.sorted()
-        Log.i(TAG, "heard '${first.text}'; ${first.audioMs} ms of audio: first ${first.ms} ms, then ${runs.joinToString()} ms; Whistle load ${app.engine.whistleLoaded} ms")
+        val runs = (1..3).map { app.engine.transcribe(clip, SpeechModel.Whistle).ms }.sorted()
+        Log.i(TAG, "heard '${first.text}'; ${first.audioMs} ms of audio: first ${first.ms} ms, then ${runs.joinToString()} ms; Whistle load ${app.engine.speechLoadMs} ms")
         assertThat(first.text.lowercase()).contains("timer")
 
         // The longest a phone recording can be: 30 s, the request then silence.
         val full = FloatArray(PcmRecorder.MAX_SAMPLES).also { clip.copyInto(it, 0, 0, minOf(clip.size, it.size)) }
-        val long = app.engine.transcribe(full)
+        val long = app.engine.transcribe(full, SpeechModel.Whistle)
         Log.i(TAG, "30 s clip: heard '${long.text}' in ${long.ms} ms")
         assertThat(long.text.lowercase()).contains("timer")
         val after = memory()
