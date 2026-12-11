@@ -4,7 +4,7 @@
 
 *A private assistant for Android that does things, on the phone.*
 
-Type a request, such as "set a timer for 10 minutes" or "turn on the flashlight", and Ferb does it: it sets the timer, switches on the torch, opens the app or settings page. A small tool-calling model, [Needle 3](https://huggingface.co/Cactus-Compute/needle3) (35 MB), runs on the phone inside the app. Or tap the mic and say it: where Gemini Nano runs (Pixel 10 and 11, among others), it hears English and Hindi on the phone (through Android's AICore) and rewrites what you say as one plain English command for Needle 3; elsewhere, [Whistle](https://huggingface.co/Cactus-Compute/whistle) (17 MB) transcribes English on the phone.
+Type a request, such as "set a timer for 10 minutes" or "turn on the flashlight", and Ferb does it: it sets the timer, switches on the torch, opens the app or settings page. A small tool-calling model, [Needle 3](https://huggingface.co/Cactus-Compute/needle3) (35 MB), runs on the phone inside the app. Or tap the mic and say it: where Gemini Nano runs (Pixel 10 and 11, among others), it hears English and Hindi on the phone (through Android's AICore) and rewrites what you say as one plain English command for Needle 3; elsewhere, [Whistle](https://huggingface.co/Cactus-Compute/whistle) (17 MB) transcribes English on the phone. For English and Hindi without Gemini Nano, you can add [Shruti](https://huggingface.co/udgamlabs/Shruti) (30 MB, not bundled) in Settings → Advanced: you download it in your browser and pick the file.
 
 **Private by design:** Ferb has no internet permission, so nothing you type leaves your phone. The one exception is opt-in: Ferb Link, below, which takes the steps you choose to a computer of your own.
 
@@ -130,7 +130,8 @@ Ferb has no internet access, analytics, ads or accounts. What stays on the phone
 |---|---|---|
 | [Needle 3](https://huggingface.co/Cactus-Compute/needle3) by Cactus Compute | Apache-2.0 | The tool-calling model, bundled |
 | [Whistle](https://huggingface.co/Cactus-Compute/whistle) by Cactus Compute | Apache-2.0 | Speech to text on the phone (audio processing: Whistle, English), bundled |
-| [Needle engine](https://github.com/cactus-compute/needle) by Cactus Compute | Apache-2.0 | Runs Needle 3 and Whistle (`libneedle.a`, linked prebuilt) |
+| [Shruti](https://huggingface.co/udgamlabs/Shruti) by Udgam Labs, a modified Whistle | Apache-2.0 | Speech to text on the phone, English and Hindi (audio processing: Shruti). Not bundled: you download it, and Ferb checks it and copies it in. Its NOTICE, which credits the speech datasets it was trained on, is in Settings → Open-source licences |
+| [Needle engine](https://github.com/cactus-compute/needle) by Cactus Compute | Apache-2.0 | Runs Needle 3, Whistle and Shruti (`libneedle.a`, linked prebuilt) |
 | [ML Kit GenAI Speech Recognition](https://developers.google.com/ml-kit/genai/speech-recognition/android) by Google (`genai-speech-recognition`) | [ML Kit Terms](https://developers.google.com/ml-kit/terms) | Gemini Nano speech to text through AICore (audio processing: English and Hindi, on Pixel 10 and 11). Its network permissions are removed from Ferb |
 | [ML Kit GenAI Prompt API](https://developers.google.com/ml-kit/genai/prompt/android) by Google (`genai-prompt`), with Gemini Nano | [ML Kit Terms](https://developers.google.com/ml-kit/terms) | The prompt rewrite with Gemini Nano, through AICore: each request as one English command for Needle 3, or none |
 | [ML Kit GenAI Schema](https://developers.google.com/ml-kit/genai/prompt/android) by Google (`genai-schema`) | [ML Kit Terms](https://developers.google.com/ml-kit/terms) | Gemini Nano's typed answer for the prompt rewrite: the command and, apart, the words to keep as said |

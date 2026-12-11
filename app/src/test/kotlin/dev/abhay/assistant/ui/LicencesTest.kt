@@ -53,6 +53,15 @@ class LicencesTest {
     }
 
     @Test
+    fun shrutisNoticeIsBundledAsPublished() {
+        // Its NOTICE at the commit Ferb pins the model to (98e3084), which also credits the training data.
+        val notice = File("src/main/res/raw/shruti_notice.txt").readBytes()
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(notice).joinToString("") { "%02x".format(it) }
+        assertThat(sha).isEqualTo("4e2e035dfd9a58c597cb81e5d644635ce8fd2ebbd51e44cc22b8bc5bf4da8110")
+        assertThat(LICENCES.single { it.name == "Shruti" }.notice).isNotNull()
+    }
+
+    @Test
     fun apacheTextIsBundled() {
         val bundled = File("src/main/res/raw/apache_2_0.txt").readText()
         assertThat(bundled).isEqualTo(File("../LICENSE").readText())
