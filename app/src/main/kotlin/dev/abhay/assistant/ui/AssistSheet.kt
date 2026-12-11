@@ -137,15 +137,17 @@ fun AssistSheet(viewModel: AssistantViewModel, opened: Int, onOpenChat: () -> Un
     val recording = state.voice is AssistantViewModel.Voice.Recording
     ModalBottomSheet(onDismissRequest = { viewModel.discardRecording(); onDismiss() }, sheetState = sheet) {
         val maxConversation = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
-        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        // Above the keyboard as a whole, the conversation giving way first: in landscape the bar alone
+        // was pushed under the keyboard (the UI audit, 2026-12-11).
+        Column(Modifier.fillMaxWidth().imePadding().padding(bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                IconButton(onClick = ::openChat) { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = stringResource(OPEN_CHAT)) }
+                IconButton(onClick = ::openChat, Modifier.size(48.dp)) { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = stringResource(OPEN_CHAT)) }
             }
             // The conversation, at most 60% of the screen, scrolling: a tap opens the full chat
             // (buttons on a reply still do their own thing), and so does a drag up.
             Column(
-                Modifier.fillMaxWidth().heightIn(max = maxConversation).nestedScroll(dragUp).verticalScroll(rememberScrollState())
+                Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = maxConversation).nestedScroll(dragUp).verticalScroll(rememberScrollState())
                     .clickable(onClickLabel = stringResource(OPEN_CHAT), onClick = ::openChat)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
@@ -190,7 +192,7 @@ fun AssistSheet(viewModel: AssistantViewModel, opened: Int, onOpenChat: () -> Un
                 Text(notice.text, Modifier.padding(horizontal = 24.dp, vertical = 4.dp).testTag(SHEET_NOTICE),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
-            Box(Modifier.imePadding().testTag(SHEET_BAR)) {
+            Box(Modifier.testTag(SHEET_BAR)) {
             if (clip != null) VoiceField(clip, viewModel::finishRecording, viewModel::discardRecording, onSend = { viewModel.send() })
             else InputField(state, ready, viewModel::onInputChange, onSend = { viewModel.send() },
                 onMic = {

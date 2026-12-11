@@ -481,17 +481,8 @@ internal fun RecordBubble(record: ChatRecord) {
                         color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                         textDecoration = if (muted) TextDecoration.LineThrough else null)
                 }
-                if (line.items.isNotEmpty()) Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    line.items.forEach { item ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(item.lead, Modifier.width(84.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            Column(Modifier.weight(1f)) {
-                                Text(item.text, style = MaterialTheme.typography.bodyMedium)
-                                item.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            }
-                        }
-                    }
-                }
+                // The live reply's rows, without what they did: a kept reply looks the same after a restart.
+                if (line.items.isNotEmpty()) ResultLines(line.items.map { Line(it.lead, it.text, it.detail) })
             }
         }
     }
@@ -741,7 +732,7 @@ private fun CallLine(state: CallState, onChoose: (Choice) -> Unit, onFollowUp: (
 
 /** A result's list, e.g. a day's events: the lead (a time) in a column of its own; a line with something to open is tappable. */
 @Composable
-private fun ResultLines(lines: List<Line>, onTick: (FollowUp) -> Unit = {}) {
+internal fun ResultLines(lines: List<Line>, onTick: (FollowUp) -> Unit = {}) {
     val context = LocalContext.current
     Column(Modifier.padding(start = 40.dp)) {
         lines.forEach { line ->
@@ -750,6 +741,8 @@ private fun ResultLines(lines: List<Line>, onTick: (FollowUp) -> Unit = {}) {
                     .clickable(enabled = line.open != null || line.tick != null) {
                         line.tick?.let(onTick) ?: line.open?.let { Tools.start(context, it(), "") }
                     }
+                    // 48 dp: a line opens its event (or ticks its item); a kept one is the same size.
+                    .heightIn(min = 48.dp)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,

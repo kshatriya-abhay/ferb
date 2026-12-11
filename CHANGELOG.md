@@ -13,6 +13,7 @@
 - "Add milk and eggs to the shopping list" with no Shopping list yet makes one list with both, not "Shopping" and "Shopping 2".
 - A quick second tap on a button that opens a screen (the chat's Notes icon, New reminder) no longer closes Ferb; it opened the screen twice.
 - Settings → Providers: the app that does the work is chosen once for every tool that uses it: the clock for alarms, timers and the alarm list; your notes app or Markdown notes; the notes folder; the calendar new events go to. Your choices from 0.2 are kept. A tool whose app can't do something says why, in Settings and in the chat ("Simple Alarm Clock can't start timers"). With Markdown notes chosen but no notes folder picked, a note now asks for the folder; before, it opened your notes app instead.
+- Easier to use: in Settings → Tools, TalkBack names each tool's switch (it said only "Switch"); a day's events, list items and Chat history's choices are full-size touch targets; setup's Start and Next keep their labels at the largest font; in landscape, the keyboard no longer hides the assistant sheet's text box; a kept reply's list looks the same as when it was new.
 
 ## 0.2
 

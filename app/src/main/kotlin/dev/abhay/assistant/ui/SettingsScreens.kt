@@ -10,6 +10,7 @@ import dev.abhay.assistant.notes.VaultCheck
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.abhay.assistant.onboarding.Tip
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,6 +105,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -237,17 +240,23 @@ private fun ChatHistoryRow(settings: SettingsViewModel, shapes: ListItemShapes) 
             Column {
                 Text(stringResource(R.string.settings_chat_history_body), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodyMedium)
                 dev.abhay.assistant.chat.Keep.entries.forEach { k ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .selectable(selected = k == keep, role = androidx.compose.ui.semantics.Role.RadioButton) { settings.setChatKeep(k); choosing = false }
-                        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = k == keep, onClick = null)
-                        Text(stringResource(keepLabel(k)), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
-                    }
+                    KeepOption(k, selected = k == keep) { settings.setChatKeep(k); choosing = false }
                 }
             }
         },
         confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.settings_chat_history_done)) } },
     )
+}
+
+/** One of Chat history's choices: a radio row. */
+@Composable
+internal fun KeepOption(keep: dev.abhay.assistant.chat.Keep, selected: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+        .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = selected, onClick = null)
+        Text(stringResource(keepLabel(keep)), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 private fun keepLabel(keep: dev.abhay.assistant.chat.Keep) = when (keep) {
@@ -398,7 +407,7 @@ fun ToolsScreen(settings: SettingsViewModel, onOpenTool: (String) -> Unit, onBac
  * [blocked]: why it's on but can't run with its provider, in place of the policy.
  */
 @Composable
-private fun ToolRow(tool: Tool, config: ToolConfig, blocked: String?, shapes: ListItemShapes, onOpen: () -> Unit, onToggle: (Boolean) -> Unit) {
+internal fun ToolRow(tool: Tool, config: ToolConfig, blocked: String?, shapes: ListItemShapes, onOpen: () -> Unit, onToggle: (Boolean) -> Unit) {
     val note = blocked ?: policy(tool, config)
     SegmentedListItem(
         onClick = onOpen,
@@ -408,7 +417,8 @@ private fun ToolRow(tool: Tool, config: ToolConfig, blocked: String?, shapes: Li
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VerticalDivider(Modifier.height(32.dp).padding(end = 16.dp))
-                Switch(checked = config.enabled, onCheckedChange = onToggle)
+                // Named, as the split row's switch is its own node for TalkBack: "Alarms, switch, on".
+                Switch(checked = config.enabled, onCheckedChange = onToggle, modifier = Modifier.semantics { contentDescription = tool.title })
             }
         },
     ) { Text(tool.title) }

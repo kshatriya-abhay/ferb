@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -202,9 +203,9 @@ internal fun OnboardingFlow(
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The pages as at the start, as the back gesture reads them (review P2-149).
                 Page.previous(page, heldAtStart, folderAtStart)?.let { previous ->
-                    OutlinedButton(onClick = { page = previous }, Modifier.height(56.dp)) { Text(stringResource(PageText.BACK)) }
+                    OutlinedButton(onClick = { page = previous }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(PageText.BACK)) }
                 }
-                Button(onClick = ::next, Modifier.weight(1f).height(56.dp), contentPadding = ButtonDefaults.MediumContentPadding) {
+                Button(onClick = ::next, Modifier.weight(1f).heightIn(min = 56.dp), contentPadding = ButtonDefaults.MediumContentPadding) {
                     Text(when {
                         page == Page.Welcome -> stringResource(PageText.START)
                         // The folder's page without one picked: on to the tools without it (Skip, top right, ends setup).
