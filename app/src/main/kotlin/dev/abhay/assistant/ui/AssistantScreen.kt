@@ -214,8 +214,10 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                // One line: at the largest font it wrapped and pushed the chat down (the UI audit, 2026-12-11).
-                subtitle = { Text(subtitle(engine, usesComputer, stringResource(R.string.assistant_couldn_t_start)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                subtitle = {
+                    if (engine is AssistantEngine.State.Failed) Text(stringResource(R.string.assistant_couldn_t_start), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    else Subtitle(if (usesComputer) Where.computer else Where.offline)
+                },
                 actions = {
                     // Notes, once there's a folder for them.
                     if (notesReady) IconButton(onClick = onOpenNotes) { Icon(painterResource(R.drawable.ic_note), contentDescription = stringResource(R.string.assistant_notes)) }
@@ -294,10 +296,26 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenSettings: () -> Unit, o
     details?.let { DetailsSheet(it, onDismiss = { details = null }) }
 }
 
-/** Loading, it says where Ferb runs too: "Getting ready…" is by the box. */
-private fun subtitle(engine: AssistantEngine.State, usesComputer: Boolean, couldntStart: String) = when (engine) {
-    is AssistantEngine.State.Failed -> couldntStart
-    AssistantEngine.State.Loading, is AssistantEngine.State.Ready -> if (usesComputer) "On this phone · your computer helps" else "On this phone · offline"
+/** Where Ferb runs, for the chat's subtitle: [full] where it fits, else [short], whole. */
+internal data class Where(val full: String, val short: String) {
+    companion object {
+        val offline = Where("On this phone · offline", "Offline")
+        val computer = Where("On this phone · your computer helps", "Computer helps")
+    }
+}
+
+/**
+ * One line, never cut: at the largest font, beside the chat's actions, the full line read
+ * "On this phone · offl…", losing the word that matters (the UI audit, 2026-12-11), so it says the
+ * short form instead. Loading too: "Getting ready…" is by the box.
+ */
+@Composable
+internal fun Subtitle(where: Where) {
+    val config = LocalConfiguration.current
+    // Measured again when the width or the font changes (a rotation, a new font size).
+    var short by remember(where, config.screenWidthDp, config.fontScale) { mutableStateOf(false) }
+    Text(if (short) where.short else where.full, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!short && it.hasVisualOverflow) short = true })
 }
 
 /** What the chat shows above the box. */
