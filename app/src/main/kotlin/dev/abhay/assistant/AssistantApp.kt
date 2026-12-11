@@ -37,6 +37,15 @@ class AssistantApp : Application() {
     /** Where a request's calls run, for the process ([dev.abhay.assistant.request.CallQueue]), in the assistant's screen if it's in front, else the app. */
     val callQueue by lazy { dev.abhay.assistant.request.CallQueue(dev.abhay.assistant.tools.CallRunner(foreground.inFront), { foreground.activity ?: this }) }
 
+    /**
+     * Optional models the user added (Shruti), in the no-backup folder: kept through updates, never in a
+     * backup or a transfer to a new phone.
+     */
+    val models by lazy { dev.abhay.assistant.voice.ModelStore(java.io.File(noBackupFilesDir, "models")) }
+
+    /** Shruti's file, if it's on this phone. */
+    fun shrutiFile(): java.io.File? = models.installed(dev.abhay.assistant.voice.OptionalModel.Shruti)?.file
+
     /** How Ferb understands a request: audio processing, rewrite, tool selection (Settings). */
     val pipeline by lazy {
         dev.abhay.assistant.pipeline.PipelineSettings(this)
@@ -131,6 +140,11 @@ class AssistantApp : Application() {
         // Before any activity starts, so the first resume is seen.
         foreground = ForegroundTracker(this)
         syncReminders()
+        kotlin.concurrent.thread {
+            // A copy a crash left half-done goes; then whether Shruti is here.
+            models.cleanUp()
+            pipeline.shrutiChecked(shrutiFile() != null)
+        }
     }
 }
 

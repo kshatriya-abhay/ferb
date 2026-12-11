@@ -8,9 +8,9 @@ object Mic {
     /** With audio processing off (Settings → How Ferb understands you), there's no mic: requests are typed. */
     fun shows(audio: AudioStep): Boolean = audio != AudioStep.Off
 
-    /** The mic's tip: how to use it, and the languages it hears (Whistle: English only). */
+    /** The mic's tip: how to use it, and the languages it hears (Whistle: English only; Shruti: English and Hindi). */
     fun tip(audio: AudioStep): String = when (audio) {
-        AudioStep.Gemini, AudioStep.Link -> HINDI_TOO_TIP
+        AudioStep.Gemini, AudioStep.Link, AudioStep.Shruti -> HINDI_TOO_TIP
         AudioStep.Whistle, AudioStep.Off -> Tip.Mic.text
     }
 

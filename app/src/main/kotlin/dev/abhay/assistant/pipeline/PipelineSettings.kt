@@ -95,6 +95,23 @@ class PipelineSettings(context: Context) {
         update()
     }
 
+    /** Whether Shruti's file is on this phone: at start, and after it's added or found gone. */
+    fun shrutiChecked(installed: Boolean) {
+        shrutiHere = installed
+        refreshEar()
+    }
+
+    private var shrutiHere = false
+
+    /** The phone's own hearer: Shruti once picked (the last of the two picked) and still here, else Whistle. */
+    private fun refreshEar() {
+        val ear = if (shrutiHere && prefs.getString(KEY_PHONE_EAR, null) == AudioStep.Shruti.id) AudioStep.Shruti else AudioStep.Whistle
+        if (ear != _abilities.value.phoneEar) {
+            _abilities.value = _abilities.value.copy(phoneEar = ear)
+            update()
+        }
+    }
+
     private fun save(edit: SharedPreferences.Editor.() -> Unit) {
         prefs.edit().apply(edit).apply()
         _saved.value = read()
@@ -131,13 +148,21 @@ class PipelineSettings(context: Context) {
         if (model == ModelChoice.Gemini) Saved(tools = model.steps.tools) else Saved(model.steps.audio, model.steps.rewrite, model.steps.tools)
 
     /** Puts back what was saved before (device tests). */
-    fun restore(saved: Saved) = save {
-        clear(); putBoolean(KEY_MIGRATED, true); putBoolean(KEY_MODEL_MIGRATED, true)
-        saved.audio?.let { putString(KEY_AUDIO, it.id) }; saved.rewrite?.let { putString(KEY_REWRITE, it.id) }
-        saved.tools?.let { putString(KEY_TOOLS, it.id) }; saved.model?.let { putString(KEY_MODEL, it.id) }
+    fun restore(saved: Saved) {
+        save {
+            clear(); putBoolean(KEY_MIGRATED, true); putBoolean(KEY_MODEL_MIGRATED, true)
+            saved.audio?.let { putString(KEY_AUDIO, it.id) }; saved.rewrite?.let { putString(KEY_REWRITE, it.id) }
+            saved.tools?.let { putString(KEY_TOOLS, it.id) }; saved.model?.let { putString(KEY_MODEL, it.id) }
+        }
+        refreshEar()
     }
 
-    fun setAudio(step: AudioStep) = setStep(KEY_AUDIO, step.id)
+    /** Picking Whistle or Shruti also makes it the phone's hearer, which stands in for Gemini Nano and the computer. */
+    fun setAudio(step: AudioStep) {
+        if (step == AudioStep.Whistle || step == AudioStep.Shruti) prefs.edit().putString(KEY_PHONE_EAR, step.id).apply()
+        setStep(KEY_AUDIO, step.id)
+        refreshEar()
+    }
     fun setRewrite(step: RewriteStep) = setStep(KEY_REWRITE, step.id)
     fun setTools(step: ToolStep) = setStep(KEY_TOOLS, step.id)
 
@@ -154,6 +179,8 @@ class PipelineSettings(context: Context) {
         private const val KEY_MIGRATED = "migrated"
         private const val KEY_MODEL = "model"
         private const val KEY_MODEL_MIGRATED = "model_migrated"
+        /** Whistle or Shruti, whichever was picked last (2026-12-11). */
+        private const val KEY_PHONE_EAR = "phone_ear"
         /** Talk to Ferb in's choice and its migration flag, 2026-10-30; removed by the model choice's migration. */
         private const val KEY_TALK = "talk"
         private const val KEY_TALK_MIGRATED = "talk_migrated"

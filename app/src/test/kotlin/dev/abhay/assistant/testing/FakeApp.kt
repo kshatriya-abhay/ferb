@@ -44,6 +44,8 @@ object FakeApp {
             dev.abhay.assistant.providers.ProviderFacts(clocks = listOf(dev.abhay.assistant.providers.InstalledClock(dev.abhay.assistant.providers.Clocks.GOOGLE, "Clock", true)), notesApp = true)
         }))
         set(app, "pipeline\$delegate", lazyOf(PipelineSettings(context)))
+        // No optional model added: an empty folder of its own.
+        set(app, "models\$delegate", lazyOf(dev.abhay.assistant.voice.ModelStore(kotlin.io.path.createTempDirectory("models").toFile())))
         set(app, "link\$delegate", lazyOf(FerbLink(context)))
         set(app, "nanoEars\$delegate", lazyOf(nano))
         // The kept chat, in memory: a view model restores and saves it.

@@ -33,16 +33,17 @@ import java.util.Locale
  * English, as "en" garbles its Hindi and "hi" writes English in Devanagari (2026-12-11).
  */
 sealed interface SpeechModel {
-    val title: String
+    /** Its name, as the reply's details and the log give it. */
+    val label: String
     val language: String?
 
     data object Whistle : SpeechModel {
-        override val title = "Whistle"
+        override val label = "Whistle"
         override val language = "en"
     }
 
     data class Shruti(val file: java.io.File) : SpeechModel {
-        override val title = "Shruti"
+        override val label = "Shruti"
         override val language: String? = null
     }
 }

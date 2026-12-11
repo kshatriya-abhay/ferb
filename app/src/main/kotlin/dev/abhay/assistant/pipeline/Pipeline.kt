@@ -14,6 +14,8 @@ sealed interface Step {
 enum class AudioStep(override val id: String, val title: String, val hint: String) : Step {
     Off("off", "Off", "No mic: you type"),
     Whistle("whistle", "Whistle", "On this phone, English only"),
+    /** Shruti (Udgam Labs), a file the user adds: it isn't bundled ([dev.abhay.assistant.voice.OptionalModel.Shruti]). */
+    Shruti("shruti", "Shruti", "On this phone, English and Hindi"),
     Gemini("gemini", "Gemini Nano", "On this phone, English and Hindi"),
     Link("link", "Ferb Link (Gemma 4)", "On your computer, English and Hindi");
 
@@ -69,12 +71,12 @@ enum class ModelChoice(val id: String, val title: String, val hint: String) {
     }
 
     /**
-     * The steps requests take now: Gemini Nano's parts once each is ready (Whistle, and no rewrite,
-     * until then), so Ferb switches the moment its download is done. Ferb Link's steps as they
+     * The steps requests take now: Gemini Nano's parts once each is ready (the phone's own hearer,
+     * [Abilities.phoneEar], and no rewrite, until then), so Ferb switches the moment its download is done. Ferb Link's steps as they
      * are: one that fails (not paired, or the computer away) falls back for that request.
      */
     fun resolve(can: Abilities): Pipeline = when (this) {
-        Gemini -> Pipeline(if (can.geminiSpeech == true) AudioStep.Gemini else AudioStep.Whistle, can.phoneRewrite, ToolStep.Off)
+        Gemini -> Pipeline(if (can.geminiSpeech == true) AudioStep.Gemini else can.phoneEar, can.phoneRewrite, ToolStep.Off)
         else -> steps
     }
 
@@ -123,7 +125,8 @@ enum class ModelChoice(val id: String, val title: String, val hint: String) {
  * What this phone can use now: Gemini Nano's speech and rewrite, ready (null until AICore has
  * answered; [geminiHere] false when AICore can't run it on this phone at all, not even after a
  * download), and Ferb Link ([linkApp]: installed; [link]: installed, paired and on; [linkAudio]:
- * and the computer hears).
+ * and the computer hears). [phoneEar]: what hears on the phone where Gemini Nano or the computer
+ * can't: Shruti once the user has added and picked it, else Whistle.
  */
 data class Abilities(
     val geminiSpeech: Boolean? = null,
@@ -132,6 +135,7 @@ data class Abilities(
     val linkAudio: Boolean = false,
     val geminiHere: Boolean = true,
     val linkApp: Boolean = false,
+    val phoneEar: AudioStep = AudioStep.Whistle,
 ) {
     /** Ferb Link is installed (paired means installed). */
     val linkInstalled get() = linkApp || link
@@ -165,7 +169,7 @@ data class Pipeline(val audio: AudioStep, val rewrite: RewriteStep, val tools: T
         fun resolve(saved: Saved, can: Abilities): Pipeline = when {
             saved.model != null -> saved.model.resolve(can)
             saved.custom -> Pipeline(
-                audio = saved.audio ?: if (can.geminiSpeech == true) AudioStep.Gemini else AudioStep.Whistle,
+                audio = saved.audio ?: if (can.geminiSpeech == true) AudioStep.Gemini else can.phoneEar,
                 rewrite = saved.rewrite ?: can.phoneRewrite,
                 tools = saved.tools ?: ToolStep.Off,
             )
@@ -242,6 +246,8 @@ data class Availability(
     val linkAudioReason: String? = null,
     /** Why Jev can't pick (off in Ferb Link, or at its spending limit), when Ferb Link is otherwise ready. */
     val jevReason: String? = null,
+    /** Shruti's file is on this phone (added from a download). Until it is, its option offers to get it. */
+    val shruti: Boolean = false,
 ) {
     /**
      * Whether [step] can't ever work on this phone as it is, so it isn't offered at all: Ferb
@@ -251,7 +257,7 @@ data class Availability(
         is AudioStep -> when (step) {
             AudioStep.Link -> link == LinkAvailability.NotInstalled
             AudioStep.Gemini -> geminiSpeech == false
-            AudioStep.Whistle, AudioStep.Off -> false
+            AudioStep.Whistle, AudioStep.Shruti, AudioStep.Off -> false
         }
         is RewriteStep -> when (step) {
             RewriteStep.Link -> link == LinkAvailability.NotInstalled
@@ -269,6 +275,7 @@ data class Availability(
         is AudioStep -> when (step) {
             AudioStep.Link -> link.reason ?: linkAudioReason
             AudioStep.Gemini -> GEMINI_UNAVAILABLE.takeIf { geminiSpeech == false }
+            AudioStep.Shruti -> SHRUTI_TO_GET.takeIf { !shruti }
             AudioStep.Whistle, AudioStep.Off -> null
         }
         is RewriteStep -> when (step) {
@@ -284,6 +291,7 @@ data class Availability(
 
     companion object {
         const val GEMINI_UNAVAILABLE = "Not available on this phone"
+        const val SHRUTI_TO_GET = "Not on this phone yet · Get it (30 MB)"
         const val INSTALL_LINK = "Install Ferb Link to use your computer"
         const val LINK_NOT_PAIRED = "Connect Ferb Link to your computer first"
         const val LINK_NO_AUDIO = "Your computer's model doesn't take audio"

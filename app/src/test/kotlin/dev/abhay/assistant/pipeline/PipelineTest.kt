@@ -165,4 +165,27 @@ class PipelineTest {
         assertThat(Pipeline(AudioStep.Gemini, RewriteStep.Link, ToolStep.Off).usesComputer).isTrue()
         assertThat(Pipeline(AudioStep.Whistle, RewriteStep.Off, ToolStep.Link).usesComputer).isTrue()
     }
+
+    @Test
+    fun shrutiIsAnAudioOptionOfferedEvenBeforeItsAdded() {
+        assertThat(AudioStep.of("shruti")).isEqualTo(AudioStep.Shruti)
+        assertThat(AudioStep.Shruti.title).isEqualTo("Shruti")
+        assertThat(AudioStep.Shruti.hint).isEqualTo("On this phone, English and Hindi")
+        // Never hidden: it can always be added. Until then it says how.
+        assertThat(Availability().hidden(AudioStep.Shruti)).isFalse()
+        assertThat(Availability(shruti = false).reason(AudioStep.Shruti)).isEqualTo("Not on this phone yet · Get it (30 MB)")
+        assertThat(Availability(shruti = true).reason(AudioStep.Shruti)).isNull()
+    }
+
+    @Test
+    fun thePhonesOwnHearerStandsInWhereWhistleDid() {
+        // Shruti picked once (and still on the phone) hears while Gemini Nano downloads, and by default.
+        val shruti = bare.copy(phoneEar = AudioStep.Shruti)
+        assertThat(ModelChoice.Gemini.resolve(shruti).audio).isEqualTo(AudioStep.Shruti)
+        assertThat(Pipeline.resolve(Saved(), shruti).audio).isEqualTo(AudioStep.Shruti)
+        assertThat(Pipeline.resolve(Saved(tools = ToolStep.Link), shruti).audio).isEqualTo(AudioStep.Shruti)
+        // Needle + Whistle stays Whistle: it's that choice's name.
+        assertThat(ModelChoice.Whistle.resolve(shruti).audio).isEqualTo(AudioStep.Whistle)
+        assertThat(Abilities().phoneEar).isEqualTo(AudioStep.Whistle)
+    }
 }

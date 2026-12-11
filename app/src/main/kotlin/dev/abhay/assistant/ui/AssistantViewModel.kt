@@ -31,6 +31,7 @@ import dev.abhay.assistant.voice.EnergyVad
 import dev.abhay.assistant.voice.BatterySaver
 import dev.abhay.assistant.voice.Endpoint
 import dev.abhay.assistant.voice.Part
+import dev.abhay.assistant.voice.PhoneEar
 import dev.abhay.assistant.link.Transcript
 import dev.abhay.assistant.providers.ProviderChoice
 import dev.abhay.assistant.providers.ProviderFacts
@@ -327,7 +328,7 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
             // Off: there's no mic, so this is only a guard.
             AudioStep.Off -> return
             AudioStep.Gemini -> startNano()
-            AudioStep.Whistle -> startPhoneRecording()
+            AudioStep.Whistle, AudioStep.Shruti -> startPhoneRecording()
             AudioStep.Link -> startPhoneRecording()
         }
     }
@@ -602,7 +603,8 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
                 else -> brief(status)
             }
             _state.update { it.copy(asking = "Transcribing…", transcribing = true) }
-            whistle(clip, pcm, listOf(Fallback("Audio", "Whistle", "Ferb Link: $why")))
+            // The phone's own hearer stands in: Shruti if the user picked it, else Whistle.
+            hearOnPhone(clip, pcm, assistant.pipeline.abilities.value.phoneEar) { Fallback("Audio", it.label, "Ferb Link: $why") }
         }
     }
 
@@ -620,30 +622,37 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Whistle transcribes the recording on the phone, in English, then its text is answered like a
-     * typed request ("Voice: Whistle → …"). A clip without speech never reaches the model.
+     * The phone's speech model (Whistle, or Shruti) transcribes the recording, then its text is
+     * answered like a typed request ("Voice: Shruti → …"). A clip without speech never reaches the model.
      */
     private fun sendPhoneVoice(clip: Voice.Recorded, pcm: FloatArray) {
         _state.update { it.copy(busy = true, voice = null, notice = null, pending = voiceLabel(clip.ms), asking = "Transcribing…", transcribing = true) }
-        voiceRequest { whistle(clip, pcm, emptyList()) }
+        voiceRequest { hearOnPhone(clip, pcm, pipeline.value.audio, standIn = null) }
     }
 
-    private suspend fun whistle(clip: Voice.Recorded, pcm: FloatArray, fallbacks: List<Fallback>) {
+    /**
+     * Hears [clip] on the phone with [wanted] (Whistle or Shruti; Whistle if Shruti's file is gone, the
+     * details saying so). [standIn]: when the phone hears in place of the step picked, why (Ferb Link failed).
+     */
+    private suspend fun hearOnPhone(clip: Voice.Recorded, pcm: FloatArray, wanted: AudioStep, standIn: ((SpeechModel) -> Fallback)?) {
+        val pick = PhoneEar.pick(wanted, assistant.shrutiFile())
+        if (pick.fallback != null) assistant.pipeline.shrutiChecked(installed = false)
+        val fallbacks = listOfNotNull(standIn?.invoke(pick.model), pick.fallback)
         val heard = try {
-            Result.success(assistant.engine.transcribe(pcm, SpeechModel.Whistle))
+            Result.success(assistant.engine.transcribe(pcm, pick.model))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
-        heard.getOrNull()?.let { Log.i(TAG, "Whistle: ${it.audioMs} ms of audio in ${it.ms} ms (load ${assistant.engine.speechLoadMs} ms)") }
+        heard.getOrNull()?.let { Log.i(TAG, "${pick.model.label}: ${it.audioMs} ms of audio in ${it.ms} ms (load ${assistant.engine.speechLoadMs} ms)") }
         _state.update { it.copy(transcribing = false) }
         when (val next = PhoneVoice.of(heard)) {
             is PhoneVoice.Failed ->
                 _state.update { it.copy(busy = false, pending = null, asking = null, voice = clip.takeIf { next.keepClip }, notice = Notice(next.notice)) }
             is PhoneVoice.Request -> {
                 _state.update { it.copy(pending = next.text, asking = null) }
-                answer(next.text, heardBy = listOf(Step(if (fallbacks.isEmpty()) "Voice: Whistle" else "Voice: Whistle instead")), audioFallbacks = fallbacks)
+                answer(next.text, heardBy = listOf(Step("Voice: ${pick.model.label}" + if (fallbacks.isEmpty()) "" else " instead")), audioFallbacks = fallbacks)
             }
         }
     }

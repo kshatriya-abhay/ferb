@@ -51,7 +51,7 @@ class ShrutiDeviceTest {
         for (model in listOf(shruti, SpeechModel.Whistle)) {
             for ((path, pcm) in pcms) {
                 val heard = app.engine.transcribe(pcm, model)
-                Log.i(TAG, "${model.title} ${File(path).name} (${heard.audioMs} ms of audio): '${heard.text}' in ${heard.ms} ms; " +
+                Log.i(TAG, "${model.label} ${File(path).name} (${heard.audioMs} ms of audio): '${heard.text}' in ${heard.ms} ms; " +
                     "load ${app.engine.speechLoadMs} ms; PSS +${(pss() - base) / 1024} MB")
             }
         }
