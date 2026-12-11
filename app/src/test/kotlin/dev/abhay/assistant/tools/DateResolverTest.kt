@@ -121,6 +121,22 @@ class DateResolverTest {
     }
 
     @Test
+    fun hindiNumberWordsAsShrutiWritesThem() {
+        // Shruti writes numbers as words, Hindi in Devanagari, English words in Latin, no
+        // punctuation. The first two are its own transcripts of voice-bench clips (2026-12-11).
+        assertThat(at("सुबह सात बजे का alarm लगाना", Kind.Alarm)).isEqualTo(on(11, 5, 7))
+        assertThat(at("यह मुझे like कल शाम को न छ बजे का alarm लगा देना", Kind.Alarm)).isEqualTo(on(11, 5, 18))
+        assertThat(at("कल सुबह छ बजे याद दिलाना")).isEqualTo(on(11, 5, 6))
+        assertThat(at("कल सुबह साढ़े छ बजे का alarm लगा दो", Kind.Alarm)).isEqualTo(on(11, 5, 6, 30))
+        // "बजकर … मिनट": the hour, then its minutes.
+        assertThat(at("कल सुबह छ बजकर तीस मिनट का alarm लगा दो", Kind.Alarm)).isEqualTo(on(11, 5, 6, 30))
+        assertThat(at("आज शाम पाँच बजकर पैंतालीस मिनट पर याद दिलाना")).isEqualTo(on(11, 4, 17, 45))
+        assertThat(at("आज रात नौ बजकर पंद्रह मिनट पर याद दिलाना")).isEqualTo(on(11, 4, 21, 15))
+        assertThat(at("कल सुबह सात बजकर चालीस मिनट पर उठा देना", Kind.Alarm)).isEqualTo(on(11, 5, 7, 40))
+        assertThat(at("कल सुबह आठ बजकर पाँच मिनट पर उठा देना", Kind.Alarm)).isEqualTo(on(11, 5, 8, 5))
+    }
+
+    @Test
     fun asksRatherThanGuesses() {
         assertThat(at("remind me to buy milk")).isInstanceOf(Resolved.Ask::class.java)
         assertThat(at("remind me today to buy milk")).isInstanceOf(Resolved.Ask::class.java)

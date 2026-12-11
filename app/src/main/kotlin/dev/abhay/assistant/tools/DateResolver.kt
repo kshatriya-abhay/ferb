@@ -182,8 +182,11 @@ object DateResolver {
         "सोमवार" to "somvaar", "मंगलवार" to "mangalvaar", "बुधवार" to "budhvaar", "गुरुवार" to "guruvaar", "बृहस्पतिवार" to "guruvaar",
         "शुक्रवार" to "shukravaar", "शनिवार" to "shanivaar", "रविवार" to "ravivaar", "इतवार" to "ravivaar",
         "एक" to "ek", "दो" to "do", "तीन" to "teen", "चार" to "chaar", "पाँच" to "paanch", "पांच" to "paanch", "छह" to "chhe", "छः" to "chhe",
+        // छ and छे: six as Shruti writes it (2026-12-11), numbers always in words.
+        "छ" to "chhe", "छे" to "chhe",
         "सात" to "saat", "आठ" to "aath", "नौ" to "nau", "दस" to "das", "ग्यारह" to "gyarah", "बारह" to "barah",
-        "पंद्रह" to "15", "बीस" to "20", "तीस" to "30", "पैंतालीस" to "45",
+        "पंद्रह" to "15", "बीस" to "20", "पच्चीस" to "25", "तीस" to "30", "चालीस" to "40", "पैंतालीस" to "45", "पचास" to "50",
+        "बजकर" to "bajkar",
     ).sortedByDescending { it.first.length }
 
     /** Devanagari words and digits in Latin letters, whole words only. */
@@ -196,7 +199,8 @@ object DateResolver {
 
     /** [text] in Latin letters, a Hindi span ("6 se 8 baje tak") as "from 6 to 8": what [When] reads a span in. */
     internal fun spans(text: String): String =
-        latin(text.replace("से", "se").replace("तक", "tak"))
+        // Whole words only: "से" is also the start of "सेकंड" (2026-12-11, "चालीस सेकंड" read as "40 seकंड").
+        latin(text.replace(Regex("""(?<![\u0900-\u097F])से(?![\u0900-\u097F])"""), "se").replace(Regex("""(?<![\u0900-\u097F])तक(?![\u0900-\u097F])"""), "tak"))
             .replace(Regex("""(?i)(\d{1,2}(?:[:.]\d{2})?)\s+se\s+(\d{1,2}(?:[:.]\d{2})?)(\s+baje)?(\s+tak)?"""), "from $1 to $2")
 
     /** Lower case, Hindi day and time words in English, "saade paanch baje" as "5:30". */
@@ -223,6 +227,11 @@ object DateResolver {
         val minutes = MINUTE_WORDS.keys.sortedByDescending { it.length }.joinToString("|")
         t = t.replace(Regex("""\b(${ENGLISH_NUMBERS.keys.joinToString("|")}|\d{1,2}) ($minutes)\b(?! (?:minute|min|hour|hr|second|sec|day|week)s?\b)""")) {
             "${hour(it.groupValues[1])}:${"%02d".format(MINUTE_WORDS.getValue(it.groupValues[2]))}"
+        }
+        // "saat bajkar tees minute" (सात बजकर तीस मिनट): the hour, then its minutes, 7:30.
+        t = t.replace(Regex("""\b($hours)\s+bajkar\s+(\d{1,2}|${NumberWords.HINDI.keys.joinToString("|")})\s+(?:minute|minat)\b""")) {
+            val m = it.groupValues[2].let { w -> w.toIntOrNull() ?: NumberWords.HINDI.getValue(w) }
+            if (m in 0..59) "${hour(it.groupValues[1])}:${"%02d".format(m)}" else it.value
         }
         // "saat baje": the number words with baje.
         t = t.replace(Regex("""\b(${HINDI_NUMBERS.keys.joinToString("|")})\s+baje\b""")) { "${HINDI_NUMBERS.getValue(it.groupValues[1])} baje" }

@@ -12,6 +12,18 @@ class DateGateTest {
     private val zoned = ZonedDateTime.of(now, ZoneId.of("Asia/Kolkata"))
 
     @Test
+    fun aTimersLengthInHindiNumberWords() {
+        // As Shruti writes them: Hindi number words in Devanagari, "timer" in Latin.
+        assertThat(DateGate.length("पच्चीस मिनट का timer लगा दो")).isEqualTo(25 * 60)
+        assertThat(DateGate.length("पंद्रह मिनट का timer लगा दो")).isEqualTo(15 * 60)
+        assertThat(DateGate.length("छ मिनट का timer लगा दो")).isEqualTo(6 * 60)
+        assertThat(DateGate.length("चालीस सेकंड का timer")).isEqualTo(40)
+        // As Gemini Nano writes it: "से" inside "सेकंड" was read as the word se (from), so no length.
+        assertThat(DateGate.length("40 सेकंड का टाइमर लगा दो")).isEqualTo(40)
+        assertThat(DateGate.length("डेढ़ घंटे का timer")).isEqualTo(90 * 60)
+    }
+
+    @Test
     fun aRepeatingEventAsks() {
         // Review P2-78: "every monday" put a weekly repeat on the event and nothing read it: one event, silently.
         val ask = DateGate.apply(AddEvent.name, mapOf("title" to "gym"), "add gym to my calendar every monday at 7 am", null, zoned).time!!.ask
