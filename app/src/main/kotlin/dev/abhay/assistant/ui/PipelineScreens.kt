@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -30,6 +32,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -151,8 +155,9 @@ internal fun StepTitle(title: String, hint: String) {
 }
 
 /**
- * The model choice as radio rows: the one in use selected (none once a step was changed under
- * Advanced), each with its line, and one that can't ever work here greyed out with why. Under
+ * The model choice as radio rows: the one in use selected, each with its line, and one that can't
+ * ever work here greyed out with why. In Settings ([onOpenAdvanced]; null in setup), a last row,
+ * Advanced, selected once a step was changed there, which opens its page. Under
  * them, what the one picked still needs: Gemini Nano's download and its progress ([GeminiSetUp]),
  * or Ferb Link's pairing, with a button to open it ([onOpenLink], null when it can't be opened).
  */
@@ -166,12 +171,14 @@ internal fun ModelOptions(
     onSetUpGemini: () -> Unit,
     onCheckGemini: () -> Unit,
     onOpenLink: (() -> Unit)?,
+    onOpenAdvanced: (() -> Unit)? = null,
     recommended: ModelChoice? = null,
     showReady: Boolean = false,
     watch: GeminiWatch = GeminiWatch.Off,
     brief: Boolean = false,
 ) {
-    Group(ModelChoice.entries.map { model ->
+    val openLabel = stringResource(OPEN)
+    Group(ModelChoice.entries.map<ModelChoice, @Composable (ListItemShapes) -> Unit> { model ->
         { shapes ->
             val reason = model.reason(can)
             // Setup (brief): the title alone, or a few words when it can't be used yet.
@@ -189,7 +196,22 @@ internal fun ModelOptions(
                 }),
             ) { Text(model.title) }
         }
-    })
+    } + listOfNotNull(onOpenAdvanced?.let { open ->
+        { shapes: ListItemShapes ->
+            // The user's own steps: a radio like the others, but it opens its page (the chevron,
+            // and TalkBack's "Open") rather than picking anything; a built-in row goes back.
+            val custom = selected == null
+            SegmentedListItem(
+                selected = custom,
+                onClick = open,
+                shapes = shapes,
+                modifier = Modifier.semantics { onClick(label = openLabel) { open(); true } },
+                leadingContent = { RadioButton(selected = custom, onClick = null) },
+                supportingContent = { Text(stringResource(if (custom) CUSTOM_STEPS else EACH_STEP)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+            ) { Text(stringResource(ADVANCED)) }
+        }
+    }))
     when {
         selected == ModelChoice.Gemini -> GeminiSetUp(gemini, onSetUpGemini, onCheckGemini, showReady = showReady, watch = watch, brief = brief)
         selected?.needsPairing(can) == true -> Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,7 +249,7 @@ internal fun rememberAbilities(settings: SettingsViewModel): Abilities {
     return can
 }
 
-/** Settings → Choose your preferred model, and the row to Advanced (the steps one by one). */
+/** Settings → Choose your preferred model, with Advanced (the steps one by one) as its last row. */
 @Composable
 internal fun ModelSection(settings: SettingsViewModel, onOpenAdvanced: () -> Unit) {
     val chosen by settings.chosen.collectAsStateWithLifecycle()
@@ -237,17 +259,7 @@ internal fun ModelSection(settings: SettingsViewModel, onOpenAdvanced: () -> Uni
     val gemini by settings.gemini.collectAsStateWithLifecycle()
     val watch by settings.geminiWatch.collectAsStateWithLifecycle()
     ModelOptions(selected, can, { settings.setModel(it) }, gemini, settings::setUpGemini, settings::checkGemini,
-        rememberOpenLink(settings.link), watch = watch)
-    if (selected == null) Note(stringResource(CUSTOM_STEPS))
-    Group(listOf { shapes ->
-        SegmentedListItem(
-            onClick = onOpenAdvanced,
-            shapes = shapes,
-            leadingContent = { IconBadge(R.drawable.ic_tune) },
-            supportingContent = { Text(stringResource(R.string.pipeline_each_step_one_by_one)) },
-            trailingContent = { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        ) { Text(stringResource(ADVANCED)) }
-    })
+        rememberOpenLink(settings.link), onOpenAdvanced, watch = watch)
 }
 
 /**
@@ -304,6 +316,8 @@ internal fun GeminiSetUp(setup: GeminiSetup, onSetUp: () -> Unit, onCheckAgain: 
 internal val SET_UP_GEMINI = R.string.ui_set_up_gemini
 internal val ADVANCED = R.string.ui_advanced
 internal val CUSTOM_STEPS = R.string.ui_custom_steps
+internal val EACH_STEP = R.string.pipeline_each_step_one_by_one
+internal val OPEN = R.string.ui_open
 
 /** Settings → Advanced: the three steps, one by one. */
 @Composable

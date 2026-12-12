@@ -114,7 +114,8 @@
     <string name="ui_gemini_cant_run">Gemini Nano can\'t run on this phone.</string>
     <string name="ui_try_again">Try again</string>
     <string name="ui_advanced">Advanced</string>
-    <string name="ui_custom_steps">Set in Advanced. Pick one to go back.</string>
+    <string name="ui_custom_steps">Your own steps · Tap to change</string>
+    <string name="ui_open">Open</string>
     <string name="ui_understanding">How Ferb understands you</string>
     <string name="ui_nothing_asked">Nothing for me to do on the phone there.</string>
     <string name="ui_cancel">Cancel</string>
