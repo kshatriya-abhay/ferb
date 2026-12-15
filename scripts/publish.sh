@@ -5,6 +5,9 @@
 # The notes are CHANGELOG.md's "## <version>" section (scripts/changelog-section.sh), with the APK's
 # SHA-256 and the signing certificate's; no section, no release. And it refuses an APK without a
 # passing release-candidate record (scripts/rc-verify.sh; mise run rc:check writes it).
+# A versionName with a "-" (0.3-beta.1) is published as a pre-release, not marked Latest: the
+# README's download link and rc:check's upgrade baseline (GitHub's latest release) stay on the
+# last stable one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -t 0 ] || { echo "Publishing needs a person at a terminal."; exit 1; }
@@ -27,6 +30,8 @@ SECTION=$(scripts/changelog-section.sh "$VERSION")
 NOTES=$(printf '%s\n\n---\n\nAPK SHA-256: `%s`\nSigned with the release certificate, SHA-256: `%s`\n' "$SECTION" "$(cut -d' ' -f1 "$APK.sha256")" "$CERT")
 echo "$NOTES"
 echo
-read -r -p "Publish Ferb v$VERSION to GitHub Releases? Type the version to confirm: " typed
+KIND=release PRE=()
+case $VERSION in *-*) KIND=pre-release PRE=(--prerelease --latest=false) ;; esac
+read -r -p "Publish Ferb v$VERSION to GitHub Releases as a $KIND? Type the version to confirm: " typed
 [ "$typed" = "$VERSION" ] || { echo "Not published."; exit 1; }
-gh release create "v$VERSION" "$APK" "$APK.sha256" --target "$BUILT" --title "Ferb $VERSION" --notes "$NOTES"
+gh release create "v$VERSION" "$APK" "$APK.sha256" --target "$BUILT" --title "Ferb $VERSION" "${PRE[@]}" --notes "$NOTES"

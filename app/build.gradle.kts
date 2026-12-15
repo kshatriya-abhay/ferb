@@ -17,8 +17,8 @@ android {
         applicationId = "dev.abhay.assistant"
         minSdk = 33
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2"
+        versionCode = 4
+        versionName = "0.3-beta.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Which Ferb Link Ferb calls: the real one in release and smoke (LinkContract; P2-113's guard

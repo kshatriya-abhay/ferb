@@ -48,7 +48,7 @@ Signing settings, from the environment or asked for (the password without echo):
 | `FERB_RELEASE_KEY_PASSWORD` | the key's password, only when it isn't the keystore's |
 | `FERB_RELEASE_CERT_FILE` | for tests with a throwaway key only: another file in place of `release-cert.sha256` |
 
-`mise run release:publish` (`scripts/publish.sh`) runs only at a terminal, from a clean tree that matches `origin/main`. It checks the APK's certificate and checksum, and refuses a version that's already released. It asks for the version to be typed before `gh release create`. Raise `versionName` (and `versionCode`) in `app/build.gradle.kts` for each release.
+`mise run release:publish` (`scripts/publish.sh`) runs only at a terminal, from a clean tree that matches `origin/main`. It checks the APK's certificate and checksum, and refuses a version that's already released. It asks for the version to be typed before `gh release create`. Raise `versionName` (and `versionCode`) in `app/build.gradle.kts` for each release. A `versionName` with a `-` (`0.3-beta.1`) is published as a GitHub pre-release, not marked Latest: the README's download link and rc:check's upgrade baseline (`gh release view` with no tag, GitHub's latest full release) stay on the last stable release. Its `versionCode` must still be above the stable before it and below the stable after, so both upgrade; to check an upgrade from a beta, run rc:check with `FROM_APK` and `FROM_TAG`.
 
 Before publishing, run the smoke test below on a phone: the release build is shrunk by R8, which debug builds aren't.
 
