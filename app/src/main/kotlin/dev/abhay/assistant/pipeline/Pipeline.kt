@@ -160,12 +160,13 @@ data class Pipeline(val audio: AudioStep, val rewrite: RewriteStep, val tools: T
 
     /**
      * The steps in a line, in order, by the model each uses ("Shruti + Gemini Nano + Jev"): Settings'
-     * Advanced row. No rewrite is left out; no mic says so; tool selection off is Needle 3's own.
+     * Advanced row. Needle 3 always picks the action, so it isn't named (the user's call); no rewrite
+     * and no tool selection are left out; no mic says so.
      */
     val names: String get() = listOfNotNull(
         when (audio) { AudioStep.Off -> "No mic"; AudioStep.Link -> GEMMA; else -> audio.title },
         when (rewrite) { RewriteStep.Off -> null; RewriteStep.Link -> GEMMA; else -> rewrite.title },
-        when (tools) { ToolStep.Off -> "Needle 3"; ToolStep.Link -> "Jev" },
+        when (tools) { ToolStep.Off -> null; ToolStep.Link -> "Jev" },
     ).joinToString(" + ")
 
     companion object {
