@@ -158,7 +158,19 @@ data class Pipeline(val audio: AudioStep, val rewrite: RewriteStep, val tools: T
      */
     val usesComputer get() = audio == AudioStep.Link || rewrite == RewriteStep.Link || tools == ToolStep.Link
 
+    /**
+     * The steps in a line, in order, by the model each uses ("Shruti + Gemini Nano + Jev"): Settings'
+     * Advanced row. No rewrite is left out; no mic says so; tool selection off is Needle 3's own.
+     */
+    val names: String get() = listOfNotNull(
+        when (audio) { AudioStep.Off -> "No mic"; AudioStep.Link -> GEMMA; else -> audio.title },
+        when (rewrite) { RewriteStep.Off -> null; RewriteStep.Link -> GEMMA; else -> rewrite.title },
+        when (tools) { ToolStep.Off -> "Needle 3"; ToolStep.Link -> "Jev" },
+    ).joinToString(" + ")
+
     companion object {
+        private const val GEMMA = "Gemma 4"
+
         /**
          * The steps to use: [Saved.model]'s; else, once changed under Advanced, the steps as saved,
          * the rest the defaults (the user's decision, 2026-10-24): Gemini Nano for audio if its

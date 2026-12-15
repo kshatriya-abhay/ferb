@@ -159,8 +159,9 @@ internal fun StepTitle(title: String, hint: String) {
 
 /**
  * The model choice as radio rows: the one in use selected, each with its line, and one that can't
- * ever work here greyed out with why. In Settings ([onOpenAdvanced]; null in setup), a last row,
- * Advanced, selected once a step was changed there, which opens its page. Under
+ * ever work here greyed out with why. In Settings ([advanced]; null in setup), a last row,
+ * Advanced, naming the steps in use and selected once a step was changed there, which opens its
+ * page. Under
  * them, what the one picked still needs: Gemini Nano's download and its progress ([GeminiSetUp]),
  * or Ferb Link's pairing, with a button to open it ([onOpenLink], null when it can't be opened).
  */
@@ -174,7 +175,7 @@ internal fun ModelOptions(
     onSetUpGemini: () -> Unit,
     onCheckGemini: () -> Unit,
     onOpenLink: (() -> Unit)?,
-    onOpenAdvanced: (() -> Unit)? = null,
+    advanced: AdvancedRow? = null,
     recommended: ModelChoice? = null,
     showReady: Boolean = false,
     watch: GeminiWatch = GeminiWatch.Off,
@@ -199,10 +200,11 @@ internal fun ModelOptions(
                 }),
             ) { Text(model.title) }
         }
-    } + listOfNotNull(onOpenAdvanced?.let { open ->
+    } + listOfNotNull(advanced?.let { (steps, open) ->
         { shapes: ListItemShapes ->
             // The user's own steps: a radio like the others, but it opens its page (the chevron,
-            // and TalkBack's "Open") rather than picking anything; a built-in row goes back.
+            // and TalkBack's "Open") rather than picking anything; a built-in row goes back. Its
+            // line names the steps in use, so it says what Advanced is now, or would start from.
             val custom = selected == null
             SegmentedListItem(
                 selected = custom,
@@ -210,7 +212,7 @@ internal fun ModelOptions(
                 shapes = shapes,
                 modifier = Modifier.semantics { onClick(label = openLabel) { open(); true } },
                 leadingContent = { RadioButton(selected = custom, onClick = null) },
-                supportingContent = { Text(stringResource(if (custom) CUSTOM_STEPS else EACH_STEP)) },
+                supportingContent = { Text(steps) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
             ) { Text(stringResource(ADVANCED)) }
         }
@@ -252,6 +254,9 @@ internal fun rememberAbilities(settings: SettingsViewModel): Abilities {
     return can
 }
 
+/** Settings' Advanced row: the steps in use, in a line ([dev.abhay.assistant.pipeline.Pipeline.names]), and opening the page. */
+internal data class AdvancedRow(val steps: String, val open: () -> Unit)
+
 /** Settings → Choose your preferred model, with Advanced (the steps one by one) as its last row. */
 @Composable
 internal fun ModelSection(settings: SettingsViewModel, onOpenAdvanced: () -> Unit) {
@@ -261,8 +266,9 @@ internal fun ModelSection(settings: SettingsViewModel, onOpenAdvanced: () -> Uni
     val selected = chosen.model ?: if (chosen.custom) null else ModelChoice.default(can)
     val gemini by settings.gemini.collectAsStateWithLifecycle()
     val watch by settings.geminiWatch.collectAsStateWithLifecycle()
+    val pipeline by settings.pipeline.collectAsStateWithLifecycle()
     ModelOptions(selected, can, { settings.setModel(it) }, gemini, settings::setUpGemini, settings::checkGemini,
-        rememberOpenLink(settings.link), onOpenAdvanced, watch = watch)
+        rememberOpenLink(settings.link), AdvancedRow(pipeline.names, onOpenAdvanced), watch = watch)
 }
 
 /**
@@ -318,8 +324,6 @@ internal fun GeminiSetUp(setup: GeminiSetup, onSetUp: () -> Unit, onCheckAgain: 
 
 internal val SET_UP_GEMINI = R.string.ui_set_up_gemini
 internal val ADVANCED = R.string.ui_advanced
-internal val CUSTOM_STEPS = R.string.ui_custom_steps
-internal val EACH_STEP = R.string.pipeline_each_step_one_by_one
 internal val OPEN = R.string.ui_open
 
 /** Settings → Advanced: the three steps, one by one. */

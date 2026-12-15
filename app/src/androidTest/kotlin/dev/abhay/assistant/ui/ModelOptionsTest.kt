@@ -20,8 +20,8 @@ import org.junit.runner.RunWith
 
 /**
  * The model choice's rows (Compose, on the phone): in Settings, Advanced is the last radio row,
- * selected when the steps are the user's own, and it opens its page without changing the choice;
- * setup has no Advanced row.
+ * naming the steps in use, selected when they're the user's own, and it opens its page without
+ * changing the choice; setup has no Advanced row.
  */
 @RunWith(AndroidJUnit4::class)
 @dev.abhay.assistant.InFront
@@ -32,8 +32,10 @@ class ModelOptionsTest {
 
     private fun show(selected: ModelChoice?, advanced: Boolean = true, brief: Boolean = false) = compose.setContent {
         ModelOptions(selected, Abilities(), { picked = it }, GeminiSetup(), {}, {}, null,
-            onOpenAdvanced = if (advanced) ({ opened++ }) else null, brief = brief)
+            advanced = if (advanced) AdvancedRow(STEPS) { opened++ } else null, brief = brief)
     }
+
+    private val STEPS = "Shruti + Gemini Nano + Jev"
 
     private val opensAPage = SemanticsMatcher("its click opens a page") {
         it.config.getOrElseNullable(SemanticsActions.OnClick) { null }?.label == str(OPEN)
@@ -43,7 +45,7 @@ class ModelOptionsTest {
     fun ownStepsSelectAdvancedAndItOpensItsPage() {
         show(selected = null)
         compose.onNode(hasText(str(ADVANCED))).assertIsSelected().assert(opensAPage)
-        compose.onNodeWithText(str(CUSTOM_STEPS)).assertExists()
+        compose.onNodeWithText(STEPS).assertExists()
         compose.onNode(hasText(ModelChoice.Whistle.title)).assertIsNotSelected()
         compose.onNode(hasText(str(ADVANCED))).performClick()
         assertThat(opened).isEqualTo(1)
@@ -58,8 +60,8 @@ class ModelOptionsTest {
         show(selected = ModelChoice.Whistle)
         compose.onNode(hasText(ModelChoice.Whistle.title)).assertIsSelected()
         compose.onNode(hasText(str(ADVANCED))).assertIsNotSelected().assert(opensAPage)
-        compose.onNodeWithText(str(EACH_STEP)).assertExists()
-        compose.onNodeWithText(str(CUSTOM_STEPS)).assertDoesNotExist()
+        // What Advanced would start from: the steps in use.
+        compose.onNodeWithText(STEPS).assertExists()
     }
 
     @Test

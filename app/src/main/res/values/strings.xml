@@ -53,7 +53,6 @@
     <string name="notes_reminder_cleared">Reminder cleared</string>
     <string name="notes_undo">Undo</string>
     <string name="onboarding_page_s_of_s">Page %1$s of %2$s</string>
-    <string name="pipeline_each_step_one_by_one">Each step, one by one</string>
     <string name="settings_s_of_s_on">%1$s of %2$s on</string>
     <string name="settings_tools">Tools</string>
     <string name="settings_providers">Providers</string>
@@ -114,7 +113,6 @@
     <string name="ui_gemini_cant_run">Gemini Nano can\'t run on this phone.</string>
     <string name="ui_try_again">Try again</string>
     <string name="ui_advanced">Advanced</string>
-    <string name="ui_custom_steps">Your own steps · Tap to change</string>
     <string name="ui_open">Open</string>
     <string name="ui_understanding">How Ferb understands you</string>
     <string name="ui_nothing_asked">Nothing for me to do on the phone there.</string>

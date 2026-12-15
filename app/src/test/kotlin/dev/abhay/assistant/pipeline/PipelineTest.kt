@@ -192,4 +192,14 @@ class PipelineTest {
         assertThat(ModelChoice.Whistle.resolve(shruti).audio).isEqualTo(AudioStep.Whistle)
         assertThat(Abilities().phoneEar).isEqualTo(AudioStep.Whistle)
     }
+
+    @Test
+    fun theStepsInALineNameWhatRunsAndLeaveOutASkippedRewrite() {
+        assertThat(Pipeline(AudioStep.Shruti, RewriteStep.Gemini, ToolStep.Link).names).isEqualTo("Shruti + Gemini Nano + Jev")
+        assertThat(Pipeline(AudioStep.Whistle, RewriteStep.Off, ToolStep.Off).names).isEqualTo("Whistle + Needle 3")
+        assertThat(Pipeline(AudioStep.Link, RewriteStep.Link, ToolStep.Off).names).isEqualTo("Gemma 4 + Gemma 4 + Needle 3")
+        assertThat(Pipeline(AudioStep.Off, RewriteStep.Off, ToolStep.Off).names).isEqualTo("No mic + Needle 3")
+        // What runs, not what was saved: only Jev pinned, on a phone without Gemini Nano.
+        assertThat(Pipeline.resolve(Saved(tools = ToolStep.Link), bare).names).isEqualTo("Whistle + Jev")
+    }
 }
