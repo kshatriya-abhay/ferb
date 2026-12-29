@@ -42,7 +42,13 @@ object DateResolver {
     private val DEFAULT_TIME: LocalTime = LocalTime.of(9, 0)
 
     fun resolve(text: String, kind: Kind, now: LocalDateTime): Resolved {
-        val t = normalise(text)
+        val whole = normalise(text)
+        // A time inside the words to send or write isn't the request's (0.3-beta.2; the date-blind
+        // misses trp02, trp04, trp05): the request's own words, before what it says, when they say
+        // when; a message with none has no time of its own.
+        val own = if (kind == Kind.Agenda) null else own(whole)
+        if (own != null && !saysWhen(own, now.toLocalDate()) && MESSAGE.containsMatchIn(whole)) return Resolved.Ask("When? The time is in the message")
+        val t = own?.takeIf { saysWhen(it, now.toLocalDate()) } ?: whole
         val today = now.toLocalDate()
         val rule = rule(t)
 
@@ -141,6 +147,22 @@ object DateResolver {
         return candidates.minOrNull()?.let { Resolved.At(it) } ?: Resolved.Ask("When?")
     }
 
+    // --- the request's own words ---
+
+    /** Where the words to send or write begin: "that", "saying", "to say", or a colon (not a clock's). */
+    private val LEAD_IN = Regex("""\s(?:that|saying|to say)(?:\s|$)|(?<!\d):(?!\d)""")
+    /** A message: "text Ravi …" (its words begin after the name), "Neha ko message karo …". */
+    private val MESSAGE = Regex("""^(?:please )?(?:text|message|msg|sms|whatsapp)\s+\S+\s+|\b(?:message|msg|sms|text)\s+(?:karo|kar do|kardo|bhejo|bhej do)\s+""")
+
+    /** [t] up to the words it sends or writes, or null when there are none to leave out. */
+    private fun own(t: String): String? {
+        val cut = LEAD_IN.find(t)?.range?.first ?: MESSAGE.find(t)?.range?.last?.plus(1) ?: return null
+        return t.substring(0, cut).trim()
+    }
+
+    /** Whether [t] says when: a day, a time, a repeat or a length. */
+    private fun saysWhen(t: String, today: LocalDate) = time(t) != null || day(t, today) != null || rule(t) != null || inLength(t) != null
+
     // --- words ---
 
     private val HINDI = listOf(
@@ -155,6 +177,7 @@ object DateResolver {
         Regex("""\braat\b""") to "night",
         Regex("""\bhar (?=(mon|tues|wednes|thurs|fri|satur|sun)day)""") to "every ",
         // "har weekday", "har mahine", "har din": every.
+        Regex("""\bhar saal\b|\bsalana\b""") to "every year",
         Regex("""\bmahine\b""") to "month", Regex("""\bhar (?=(weekdays?|week|month|din|day)\b)""") to "every ", Regex("""\bevery din\b""") to "every day",
     )
     private val HINDI_NUMBERS = NumberWords.HINDI_HOURS
@@ -165,6 +188,10 @@ object DateResolver {
         "fifty" to 50, "fifty five" to 55, "fifty-five" to 55,
     )
     private val ENGLISH_NUMBERS = NumberWords.ENGLISH_HOURS
+    /** Ordinal days in words, up to the 19th; "twenty first" and "thirty first" add their tens. */
+    private val ORDINALS = listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh",
+        "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth").mapIndexed { i, w -> w to i + 1 }.toMap() +
+        mapOf("twentieth" to 20, "thirtieth" to 30)
 
     /**
      * Hindi in Devanagari as the same words in Latin letters (A1, 2026-10-24, before the blind set
@@ -186,7 +213,7 @@ object DateResolver {
         "छ" to "chhe", "छे" to "chhe",
         "सात" to "saat", "आठ" to "aath", "नौ" to "nau", "दस" to "das", "ग्यारह" to "gyarah", "बारह" to "barah",
         "पंद्रह" to "15", "बीस" to "20", "पच्चीस" to "25", "तीस" to "30", "चालीस" to "40", "पैंतालीस" to "45", "पचास" to "50",
-        "बजकर" to "bajkar",
+        "बजकर" to "bajkar", "तारीख" to "tareekh", "तारीख़" to "tareekh", "साल" to "saal", "सालाना" to "salana",
     ).sortedByDescending { it.first.length }
 
     /** Devanagari words and digits in Latin letters, whole words only. */
@@ -241,6 +268,16 @@ object DateResolver {
             val unit = when (it.groupValues[2]) { "din" -> "days"; "ghante", "ghanta" -> "hours"; "second" -> "seconds"; else -> "minutes" }
             "in $n ${if (n == "half an") unit.dropLast(1) else unit}"
         }
+        // Ordinal days in words (0.3-beta.2): "the fifth of December", "December twenty first", "on the third".
+        val ordinal = ORDINALS.keys.sortedByDescending { it.length }.joinToString("|")
+        t = t.replace(Regex("""\b(?:(twenty|thirty)[ -])?($ordinal)\b(?= of $MONTH\b)|(?<=\bthe )(?:(twenty|thirty)[ -])?($ordinal)\b|(?<=\b$MONTH )(?:(twenty|thirty)[ -])?($ordinal)\b""")) { m ->
+            val g = m.groupValues
+            val tens = listOf(g[1], g[4], g[7]).firstOrNull { it.isNotEmpty() }?.let { if (it == "twenty") 20 else 30 } ?: 0
+            val unit = ORDINALS.getValue(listOf(g[2], g[5], g[8]).first { it.isNotEmpty() })
+            if (tens > 0 && unit > 9) m.value else "${tens + unit}th"
+        }
+        // "15 tareekh", "15 तारीख": the 15th.
+        t = t.replace(Regex("""\b(\d{1,2}) (?:tareekh|tarikh|taarikh|tareek|tarik)\b"""), "the $1th")
         // Tomorrow as people type it (2026-10-29): tmrw, tmr, tomorow, tommorrow…
         t = t.replace(Regex("""\b(tmrw|tmr|tmw|tmrow|2moro|2mrw|tom+or+o?w+)\b"""), "tomorrow")
         for ((pattern, english) in HINDI) t = t.replace(pattern, english)
@@ -328,7 +365,8 @@ object DateResolver {
                 SaidDay(coming, weekday, later = coming.plusWeeks(1).takeIf { coming == today })
             }
         }
-        Regex("""\bthe (\d{1,2})(?:st|nd|rd|th)\b""").find(t)?.let { m ->
+        // "the 15th", "on the 15th", and "15th" alone ("15th ko").
+        Regex("""\b(?:the )?(\d{1,2})(?:st|nd|rd|th)\b""").find(t)?.let { m ->
             val d = m.groupValues[1].toInt()
             var date = runCatching { today.withDayOfMonth(d) }.getOrNull()
             if (date == null || date.isBefore(today)) date = runCatching { today.plusMonths(1).withDayOfMonth(d) }.getOrNull()
@@ -375,7 +413,8 @@ object DateResolver {
             return withPart(h, m.groupValues[2].toInt(), pm, part, thisPart)
         }
         // "at 7", "7 o'clock", "7 baje", "for 8" (an alarm), "at seven".
-        Regex("""\b(?:at|for|by) $hourWord\b(?! (?:minute|min|hour|second|day|week|people|person)s?\b)(?![/:.]\d)""").find(t)?.let { m -> num(m.groupValues[1])?.let { return withPart(it, 0, null, part, thisPart) } }
+        // Not a date's day: "for 12 March at 11" is 11 (content-blind, 2026-11-06).
+        Regex("""\b(?:at|for|by) $hourWord\b(?! (?:minute|min|hour|second|day|week|people|person)s?\b)(?![/:.]\d)(?!(?:st|nd|rd|th)?(?: of)? $MONTH\b)""").find(t)?.let { m -> num(m.groupValues[1])?.let { return withPart(it, 0, null, part, thisPart) } }
         Regex("""\b$hourWord (?:o'clock|oclock|baje)\b""").find(t)?.let { m -> num(m.groupValues[1])?.let { return withPart(it, 0, null, part, thisPart) } }
         // "tomorrow at 7" said as "7 tomorrow", "alarm at 6": a lone hour next to a day or a part.
         Regex("""\b$hourWord (?:tomorrow|today|in the (?:morning|evening))\b""").find(t)?.let { m -> num(m.groupValues[1])?.let { return withPart(it, 0, null, part, thisPart) } }

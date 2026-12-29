@@ -293,4 +293,51 @@ class DateResolverTest {
         // A length isn't a time.
         assertThat(at("remind me in twenty minutes to check the oven")).isEqualTo(on(11, 4, 10, 20))
     }
+
+    // --- 0.3-beta.2: the date reader's logged misses (clk04, trp02, trp04, trp05, content-blind's
+    // "12 March at 11"), each in other words than the spent sets'.
+
+    @Test
+    fun anHourWithMinutesInWordsKeepsItsMinutes() {
+        assertThat(at("wake me up at seven thirty tomorrow", Kind.Alarm)).isEqualTo(on(11, 5, 7, 30))
+        assertThat(at("remind me at eight fifteen tomorrow to call the bank")).isEqualTo(on(11, 5, 8, 15))
+    }
+
+    @Test
+    fun aDateBeforeTheTimeIsntTheHour() {
+        assertThat(at("put the dentist on my calendar for 12 March at 11", Kind.Event)).isEqualTo(on(3, 12, 11, year = 2027))
+        assertThat(at("book the vet for 20 november at 4", Kind.Event)).isEqualTo(on(11, 20, 16))
+    }
+
+    @Test
+    fun aTimeInsideTheWordsToSendOrWriteIsntTheRequests() {
+        // The reminder's own time wins over one in what it says.
+        assertThat(at("remind me at 8 tonight that my train leaves at 9:15 tomorrow")).isEqualTo(on(11, 4, 20))
+        // A message's time is the message's: the request has none.
+        assertThat(at("text Ravi I'll be there by 6")).isInstanceOf(Resolved.Ask::class.java)
+        assertThat(at("Neha ko message karo meeting kal 3 baje hai")).isInstanceOf(Resolved.Ask::class.java)
+        assertThat(at("message Arjun saying dinner is at 9")).isInstanceOf(Resolved.Ask::class.java)
+        // A time outside the message is the request's; a reminder with only its content's time keeps it.
+        assertThat(at("text Asha at 6 pm that the gate is open")).isEqualTo(on(11, 4, 18))
+        // As the time guard reads it, the words to keep already out.
+        assertThat(at("text Asha at 6 pm that")).isEqualTo(on(11, 4, 18))
+        assertThat(at("remind me that the plumber comes tomorrow at 4")).isEqualTo(on(11, 5, 16))
+    }
+
+    @Test
+    fun ordinalDatesAreRead() {
+        assertThat(at("remind me on the fifth of December to pay rent")).isEqualTo(on(12, 5, 9))
+        assertThat(at("remind me on the twenty first at 6 pm")).isEqualTo(on(11, 21, 18))
+        assertThat(at("remind me on the 15th to renew the insurance")).isEqualTo(on(11, 15, 9))
+        assertThat(at("remind me 15th ko rent dena hai")).isEqualTo(on(11, 15, 9))
+        assertThat(at("15 तारीख को किराया याद दिलाना")).isEqualTo(on(11, 15, 9))
+        assertThat(at("18 tareekh ko shaam 7 baje sangeet", Kind.Event)).isEqualTo(on(11, 18, 19))
+    }
+
+    @Test
+    fun annuallyAndYearlyRepeatOnTheirDate() {
+        assertThat(at("Maa's birthday on 9 March annually", Kind.Event)).isEqualTo(Resolved.At(LocalDateTime.of(2027, 3, 9, 9, 0), DateResolver.Rule.Yearly))
+        assertThat(at("anniversary every year on the 2nd of February", Kind.Event)).isEqualTo(Resolved.At(LocalDateTime.of(2027, 2, 2, 9, 0), DateResolver.Rule.Yearly))
+        assertThat(at("har saal 20 november ko bhaiya ka birthday", Kind.Event)).isEqualTo(Resolved.At(LocalDateTime.of(2026, 11, 20, 9, 0), DateResolver.Rule.Yearly))
+    }
 }
