@@ -1,6 +1,5 @@
 package dev.abhay.assistant.ui
 
-import dev.abhay.assistant.engine.SpeechModel
 import dev.abhay.assistant.request.CallQueue
 import dev.abhay.assistant.request.CallState
 import dev.abhay.assistant.request.Status
@@ -31,7 +30,6 @@ import dev.abhay.assistant.voice.EnergyVad
 import dev.abhay.assistant.voice.BatterySaver
 import dev.abhay.assistant.voice.Endpoint
 import dev.abhay.assistant.voice.Part
-import dev.abhay.assistant.voice.PhoneEar
 import dev.abhay.assistant.link.Transcript
 import dev.abhay.assistant.providers.ProviderChoice
 import dev.abhay.assistant.providers.ProviderFacts
@@ -328,8 +326,7 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
             // Off: there's no mic, so this is only a guard.
             AudioStep.Off -> return
             AudioStep.Gemini -> startNano()
-            AudioStep.Whistle, AudioStep.Shruti -> startPhoneRecording()
-            AudioStep.Link -> startPhoneRecording()
+            AudioStep.Whistle, AudioStep.Link -> startPhoneRecording()
         }
     }
 
@@ -603,8 +600,8 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
                 else -> brief(status)
             }
             _state.update { it.copy(asking = "Transcribing…", transcribing = true) }
-            // The phone's own hearer stands in: Shruti if the user picked it, else Whistle.
-            hearOnPhone(clip, pcm, assistant.pipeline.abilities.value.phoneEar) { Fallback("Audio", it.label, "Ferb Link: $why") }
+            // Whistle, the phone's own hearer, stands in.
+            hearOnPhone(clip, pcm, Fallback("Audio", "Whistle", "Ferb Link: $why"))
         }
     }
 
@@ -622,37 +619,35 @@ class AssistantViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The phone's speech model (Whistle, or Shruti) transcribes the recording, then its text is
-     * answered like a typed request ("Voice: Shruti → …"). A clip without speech never reaches the model.
+     * Whistle transcribes the recording on the phone, then its text is answered like a typed request
+     * ("Voice: Whistle → …"). A clip without speech never reaches the model.
      */
     private fun sendPhoneVoice(clip: Voice.Recorded, pcm: FloatArray) {
         _state.update { it.copy(busy = true, voice = null, notice = null, pending = voiceLabel(clip.ms), asking = "Transcribing…", transcribing = true) }
-        voiceRequest { hearOnPhone(clip, pcm, pipeline.value.audio, standIn = null) }
+        voiceRequest { hearOnPhone(clip, pcm, standIn = null) }
     }
 
     /**
-     * Hears [clip] on the phone with [wanted] (Whistle or Shruti; Whistle if Shruti's file is gone, the
-     * details saying so). [standIn]: when the phone hears in place of the step picked, why (Ferb Link failed).
+     * Hears [clip] on the phone with Whistle. [standIn]: when it hears in place of the step picked,
+     * why (Ferb Link failed).
      */
-    private suspend fun hearOnPhone(clip: Voice.Recorded, pcm: FloatArray, wanted: AudioStep, standIn: ((SpeechModel) -> Fallback)?) {
-        val pick = PhoneEar.pick(wanted, assistant.shrutiFile())
-        if (pick.fallback != null) assistant.pipeline.shrutiChecked(installed = false)
-        val fallbacks = listOfNotNull(standIn?.invoke(pick.model), pick.fallback)
+    private suspend fun hearOnPhone(clip: Voice.Recorded, pcm: FloatArray, standIn: Fallback?) {
+        val fallbacks = listOfNotNull(standIn)
         val heard = try {
-            Result.success(assistant.engine.transcribe(pcm, pick.model))
+            Result.success(assistant.engine.transcribe(pcm))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
-        heard.getOrNull()?.let { Log.i(TAG, "${pick.model.label}: ${it.audioMs} ms of audio in ${it.ms} ms (load ${assistant.engine.speechLoadMs} ms)") }
+        heard.getOrNull()?.let { Log.i(TAG, "Whistle: ${it.audioMs} ms of audio in ${it.ms} ms (load ${assistant.engine.whistleLoaded} ms)") }
         _state.update { it.copy(transcribing = false) }
         when (val next = PhoneVoice.of(heard)) {
             is PhoneVoice.Failed ->
                 _state.update { it.copy(busy = false, pending = null, asking = null, voice = clip.takeIf { next.keepClip }, notice = Notice(next.notice)) }
             is PhoneVoice.Request -> {
                 _state.update { it.copy(pending = next.text, asking = null) }
-                answer(next.text, heardBy = listOf(Step("Voice: ${pick.model.label}" + if (fallbacks.isEmpty()) "" else " instead")), audioFallbacks = fallbacks)
+                answer(next.text, heardBy = listOf(Step("Voice: Whistle" + if (fallbacks.isEmpty()) "" else " instead")), audioFallbacks = fallbacks)
             }
         }
     }

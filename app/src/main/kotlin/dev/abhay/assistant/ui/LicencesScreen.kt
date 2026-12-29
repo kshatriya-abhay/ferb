@@ -28,10 +28,9 @@ import dev.abhay.assistant.R
 /**
  * What Ferb ships with, and under which licence ([LICENCES]): the README's Credits, less what's
  * only used on the computer. Apache-2.0's text is bundled (res/raw/apache_2_0.txt), as Ferb has no
- * internet; other terms open in the browser. A component with its own NOTICE ([Licence.notice]: Shruti's,
- * with the datasets it was trained on) shows it above the licence.
+ * internet; other terms open in the browser.
  */
-internal data class Licence(val name: String, val by: String, val licence: String, val url: String? = null, val notice: Int? = null)
+internal data class Licence(val name: String, val by: String, val licence: String, val url: String? = null)
 
 internal const val APACHE = "Apache-2.0"
 private const val MLKIT_TERMS = "https://developers.google.com/ml-kit/terms"
@@ -40,7 +39,6 @@ internal val LICENCES = listOf(
     Licence("Ferb", "Abhay Kshatriya", APACHE),
     Licence("Needle 3", "Cactus Compute", APACHE),
     Licence("Whistle", "Cactus Compute", APACHE),
-    Licence("Shruti", "Udgam Labs", APACHE, notice = R.raw.shruti_notice),
     Licence("Needle engine", "Cactus Compute", APACHE),
     Licence("ML Kit GenAI Speech Recognition", "Google", "ML Kit Terms", MLKIT_TERMS),
     Licence("ML Kit GenAI Prompt API", "Google", "ML Kit Terms", MLKIT_TERMS),
@@ -80,23 +78,14 @@ fun LicencesScreen(onBack: () -> Unit) {
                     SegmentedListItem(
                         onClick = {
                             if (item.url != null) openInBrowser(context, item.url)
-                            else {
-                                val key = if (item.notice != null) item.name else item.licence
-                                shown = if (shown == key) null else key
-                            }
+                            else shown = if (shown == item.licence) null else item.licence
                         },
                         shapes = shapes,
                         supportingContent = { Text("${item.by} · ${item.licence}") },
                     ) { Text(item.name) }
                 }
             })
-            val notice = LICENCES.firstOrNull { it.notice != null && it.name == shown }?.notice
-            if (shown == APACHE || notice != null) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                notice?.let { res ->
-                    // Kept as written: its lines are a list.
-                    Text(runCatching { context.resources.openRawResource(res).bufferedReader().use { it.readText() } }.getOrDefault(""),
-                        style = MaterialTheme.typography.bodySmall)
-                }
+            if (shown == APACHE) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 apache.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }

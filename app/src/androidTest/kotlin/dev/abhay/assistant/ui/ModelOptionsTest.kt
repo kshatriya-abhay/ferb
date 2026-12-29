@@ -35,7 +35,7 @@ class ModelOptionsTest {
             advanced = if (advanced) AdvancedRow(STEPS) { opened++ } else null, brief = brief)
     }
 
-    private val STEPS = "Shruti + Gemini Nano + Jev"
+    private val STEPS = "Whistle + Gemini Nano + Jev"
 
     private val opensAPage = SemanticsMatcher("its click opens a page") {
         it.config.getOrElseNullable(SemanticsActions.OnClick) { null }?.label == str(OPEN)

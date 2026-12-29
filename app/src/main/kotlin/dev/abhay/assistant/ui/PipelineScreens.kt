@@ -50,8 +50,6 @@ import dev.abhay.assistant.pipeline.ModelChoice
 import dev.abhay.assistant.pipeline.RewriteStep
 import dev.abhay.assistant.pipeline.ToolStep
 import dev.abhay.assistant.voice.GeminiOffer
-import dev.abhay.assistant.voice.ModelGet
-import dev.abhay.assistant.voice.OptionalModel
 import dev.abhay.assistant.voice.GeminiSetup
 import dev.abhay.assistant.voice.GeminiWatch
 import dev.abhay.assistant.voice.Part
@@ -112,8 +110,7 @@ internal fun <T : Step> StepOptions(
     Group(options.filter { !available.hidden(it.value) || it.value == selected }.map { option ->
         { shapes ->
             val reason = available.reason(option.value)
-            // One to get first (Shruti) stays enabled: picking it starts getting it.
-            val enabled = reason == null || option.value == selected || available.toGet(option.value)
+            val enabled = reason == null || option.value == selected
             SegmentedListItem(
                 selected = option.value == selected,
                 onClick = { onSelect(option.value) },
@@ -348,21 +345,14 @@ internal fun UnderstandingSection(settings: SettingsViewModel, onOpenGemini: () 
     val pipeline by settings.pipeline.collectAsStateWithLifecycle()
     val gemini by settings.gemini.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { settings.checkGemini() }
-    val shrutiHere by settings.shruti.collectAsStateWithLifecycle()
-    val shrutiGet by settings.shrutiGet.collectAsStateWithLifecycle()
-    val available = rememberAvailability(settings.link, gemini).copy(shruti = shrutiHere)
+    val available = rememberAvailability(settings.link, gemini)
     SectionTitle(stringResource(UNDERSTANDING))
     Note("Needle 3 always picks the action, on this phone.")
     // What isn't offered here, and why, in a line each.
     if (available.link == LinkAvailability.NotInstalled) Note(Availability.INSTALL_LINK)
     if (available.geminiSpeech == false && available.geminiRewrite == false) Note("Gemini Nano: ${Availability.GEMINI_UNAVAILABLE.lowercase()}")
     StepTitle(AudioStep.TITLE, AudioStep.HINT)
-    StepOptions(AudioOptions, pipeline.audio, { if (available.toGet(it)) settings.getShruti() else settings.setAudio(it) }, available, gemini, onOpenGemini)
-    // Shruti hears Hindi, but Needle 3 picks the action in English.
-    if (pipeline.audio == AudioStep.Shruti && pipeline.rewrite == RewriteStep.Off) Note(ModelGet.REWRITE_NOTE)
-    shrutiGet?.let { state ->
-        ModelGetDialog(OptionalModel.Shruti, state, settings::importShruti, settings::deleteShrutiDownload, settings::closeShrutiGet)
-    }
+    StepOptions(AudioOptions, pipeline.audio, settings::setAudio, available, gemini, onOpenGemini)
     StepTitle(RewriteStep.TITLE, RewriteStep.HINT)
     StepOptions(RewriteOptions, pipeline.rewrite, settings::setRewrite, available, gemini, onOpenGemini)
     // Tool selection has only Jev besides off: without Ferb Link there's nothing to choose.

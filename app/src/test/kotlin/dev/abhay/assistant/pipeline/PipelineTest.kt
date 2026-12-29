@@ -167,35 +167,8 @@ class PipelineTest {
     }
 
     @Test
-    fun shrutiIsAnAudioOptionOfferedEvenBeforeItsAdded() {
-        assertThat(AudioStep.of("shruti")).isEqualTo(AudioStep.Shruti)
-        assertThat(AudioStep.Shruti.title).isEqualTo("Shruti")
-        assertThat(AudioStep.Shruti.hint).isEqualTo("On this phone, English and Hindi")
-        // Never hidden: it can always be added. Until then it says how.
-        assertThat(Availability().hidden(AudioStep.Shruti)).isFalse()
-        assertThat(Availability(shruti = false).reason(AudioStep.Shruti)).isEqualTo("Not on this phone yet · Get it (30 MB)")
-        assertThat(Availability(shruti = true).reason(AudioStep.Shruti)).isNull()
-        // Picking it before then starts getting it.
-        assertThat(Availability(shruti = false).toGet(AudioStep.Shruti)).isTrue()
-        assertThat(Availability(shruti = true).toGet(AudioStep.Shruti)).isFalse()
-        assertThat(Availability(shruti = false).toGet(AudioStep.Whistle)).isFalse()
-    }
-
-    @Test
-    fun thePhonesOwnHearerStandsInWhereWhistleDid() {
-        // Shruti picked once (and still on the phone) hears while Gemini Nano downloads, and by default.
-        val shruti = bare.copy(phoneEar = AudioStep.Shruti)
-        assertThat(ModelChoice.Gemini.resolve(shruti).audio).isEqualTo(AudioStep.Shruti)
-        assertThat(Pipeline.resolve(Saved(), shruti).audio).isEqualTo(AudioStep.Shruti)
-        assertThat(Pipeline.resolve(Saved(tools = ToolStep.Link), shruti).audio).isEqualTo(AudioStep.Shruti)
-        // Needle + Whistle stays Whistle: it's that choice's name.
-        assertThat(ModelChoice.Whistle.resolve(shruti).audio).isEqualTo(AudioStep.Whistle)
-        assertThat(Abilities().phoneEar).isEqualTo(AudioStep.Whistle)
-    }
-
-    @Test
     fun theStepsInALineNameWhatRunsAndLeaveOutWhatAlwaysRunsOrIsSkipped() {
-        assertThat(Pipeline(AudioStep.Shruti, RewriteStep.Gemini, ToolStep.Link).names).isEqualTo("Shruti + Gemini Nano + Jev")
+        assertThat(Pipeline(AudioStep.Whistle, RewriteStep.Gemini, ToolStep.Link).names).isEqualTo("Whistle + Gemini Nano + Jev")
         assertThat(Pipeline(AudioStep.Whistle, RewriteStep.Off, ToolStep.Off).names).isEqualTo("Whistle")
         assertThat(Pipeline(AudioStep.Link, RewriteStep.Link, ToolStep.Off).names).isEqualTo("Gemma 4 + Gemma 4")
         assertThat(Pipeline(AudioStep.Off, RewriteStep.Off, ToolStep.Off).names).isEqualTo("No mic")

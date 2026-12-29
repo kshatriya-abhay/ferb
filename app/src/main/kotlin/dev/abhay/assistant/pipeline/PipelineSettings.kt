@@ -54,6 +54,17 @@ class PipelineSettings(context: Context) {
         }
     }
 
+    init {
+        // Shruti is gone (0.3-beta.2, the user's decision): a phone that picked it hears with
+        // Whistle, its other steps as they were. Rerun, it finds nothing to change.
+        if (prefs.getString(KEY_AUDIO, null) == SHRUTI || prefs.contains(KEY_PHONE_EAR)) {
+            prefs.edit().apply {
+                if (prefs.getString(KEY_AUDIO, null) == SHRUTI) putString(KEY_AUDIO, AudioStep.Whistle.id)
+                remove(KEY_PHONE_EAR)
+            }.apply()
+        }
+    }
+
     private fun read() = Saved(
         AudioStep.of(prefs.getString(KEY_AUDIO, null)), RewriteStep.of(prefs.getString(KEY_REWRITE, null)),
         ToolStep.of(prefs.getString(KEY_TOOLS, null)), ModelChoice.of(prefs.getString(KEY_MODEL, null)),
@@ -93,25 +104,6 @@ class PipelineSettings(context: Context) {
         if (link == now.link && audio == now.linkAudio && state.installed == now.linkApp) return
         _abilities.value = now.copy(link = link, linkAudio = audio, linkApp = state.installed)
         update()
-    }
-
-    /** Whether Shruti's file is on this phone: at start, and after it's added or found gone. */
-    fun shrutiChecked(installed: Boolean) {
-        _shruti.value = installed
-        refreshEar()
-    }
-
-    private val _shruti = MutableStateFlow(false)
-    /** Shruti's file is on this phone, as last checked. */
-    val shruti: StateFlow<Boolean> = _shruti.asStateFlow()
-
-    /** The phone's own hearer: Shruti once picked (the last of the two picked) and still here, else Whistle. */
-    private fun refreshEar() {
-        val ear = if (_shruti.value && prefs.getString(KEY_PHONE_EAR, null) == AudioStep.Shruti.id) AudioStep.Shruti else AudioStep.Whistle
-        if (ear != _abilities.value.phoneEar) {
-            _abilities.value = _abilities.value.copy(phoneEar = ear)
-            update()
-        }
     }
 
     private fun save(edit: SharedPreferences.Editor.() -> Unit) {
@@ -156,15 +148,9 @@ class PipelineSettings(context: Context) {
             saved.audio?.let { putString(KEY_AUDIO, it.id) }; saved.rewrite?.let { putString(KEY_REWRITE, it.id) }
             saved.tools?.let { putString(KEY_TOOLS, it.id) }; saved.model?.let { putString(KEY_MODEL, it.id) }
         }
-        refreshEar()
     }
 
-    /** Picking Whistle or Shruti also makes it the phone's hearer, which stands in for Gemini Nano and the computer. */
-    fun setAudio(step: AudioStep) {
-        if (step == AudioStep.Whistle || step == AudioStep.Shruti) prefs.edit().putString(KEY_PHONE_EAR, step.id).apply()
-        setStep(KEY_AUDIO, step.id)
-        refreshEar()
-    }
+    fun setAudio(step: AudioStep) = setStep(KEY_AUDIO, step.id)
     fun setRewrite(step: RewriteStep) = setStep(KEY_REWRITE, step.id)
     fun setTools(step: ToolStep) = setStep(KEY_TOOLS, step.id)
 
@@ -181,7 +167,8 @@ class PipelineSettings(context: Context) {
         private const val KEY_MIGRATED = "migrated"
         private const val KEY_MODEL = "model"
         private const val KEY_MODEL_MIGRATED = "model_migrated"
-        /** Whistle or Shruti, whichever was picked last (2026-12-11). */
+        /** Shruti's step and the phone's hearer, both gone in 0.3-beta.2: read once, to migrate. */
+        private const val SHRUTI = "shruti"
         private const val KEY_PHONE_EAR = "phone_ear"
         /** Talk to Ferb in's choice and its migration flag, 2026-10-30; removed by the model choice's migration. */
         private const val KEY_TALK = "talk"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3-beta.2
+
+- Shruti is removed: it heard no better than Gemini Nano or Gemma 4 (through Ferb Link), which both hear English and Hindi. If you picked it, Whistle hears instead, your other choices stay, and its copied model (30 MB) is deleted.
+
 ## 0.3-beta.1
 
 - Shruti, an optional speech model for English and Hindi (and Hinglish) on the phone: Settings → Advanced → Audio processing → Shruti → Get it. Ferb has no internet, so Download opens the 30 MB file in your browser (or copy the link); then pick the file, and Ferb checks it and keeps its own copy, out of backups. It isn't bundled. Once picked, Shruti also hears in Whistle's place: while Gemini Nano downloads, and when your computer can't. If its file goes, Whistle hears instead and the reply says so. Hindi still needs a prompt rewrite (Gemini Nano or Ferb Link): Needle 3 picks the action in English.
