@@ -18,6 +18,8 @@ mise run rc:check       # a release candidate on the emulator, then rc:check pho
 mise run analyze        # the smoke build's bundle through Google's Android CLI: DEX size, R8's metrics, new keep-rule warnings
 ```
 
+The test emulator (`scripts/emu.sh`) is one on the laptop, whichever project starts it (two can run it out of memory): it holds `/tmp/android-emulator.lock` for its whole life, shared with Ferb Link and other projects (Aligner Trackr), so its exit or a crash frees it. A start refuses while another emulator holds it, and says whose from `/tmp/android-emulator.owner` and how to stop it; `EMU_LOCK_WAIT=<seconds>` waits that long instead. If the emulator on 5554 was started by another project (Aligner Trackr also runs an AVD named `ferb-test` there), `emu:start` says so and uses it.
+
 Gradle runs with `--no-daemon` and compiles Kotlin in-process, so no daemon stays behind (a model server on the same computer, such as Ferb Link's, keeps its memory). Don't run `./gradlew --stop`: it stops every Gradle build on the computer.
 
 ## Releases
