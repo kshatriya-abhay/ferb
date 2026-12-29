@@ -25,8 +25,16 @@ internal object ChangeCues {
      */
     const val SPLIT = """(?:turn|switch|call)(?:\s+\S+){0,4}?\s+off|bring(?:\s+\S+){0,4}?\s+forward|get rid of"""
 
+    /**
+     * Other ways to cancel or move (0.3-beta.2): "scrap my 7 am alarm" and "kill the 6:30 alarm"
+     * ran set_alarm (0.23, 0.67), setting a new alarm, since they ruled change_alarm out. "Put"
+     * only with forward, back or off, so "put the dentist on my calendar" stays adding. "Drop" is
+     * one too, but only for the change tools and alarms ([VERBS], set_alarm): "drop mum a call" calls.
+     */
+    const val MORE = """scrap|kill|ditch|axe|nix|trash|bin|stop|bump|rearrange|put(?:\s+\S+){0,4}?\s+(?:forward|back|off)"""
+
     /** Verbs that change or remove what's there, not add something new. */
-    const val VERBS = """cancel|delete|remove|move|reschedule|postpone|prepone|push|delay|shift|change|call off|turn off|switch off|hata|hatao|badal|badlo|band|$SPLIT"""
+    const val VERBS = """cancel|delete|remove|move|reschedule|postpone|prepone|push|delay|shift|change|call off|turn off|switch off|hata|hatao|badal|badlo|band|drop|$SPLIT|$MORE"""
 
     /** Requests with none of [verbs] anywhere: tried at the request's start ([Tool.ruledOutBy]). */
     fun without(verbs: String) = """(?![\s\S]*?$EDGE_BEFORE(?:$verbs)$EDGE_AFTER)"""
@@ -73,6 +81,8 @@ object ChangeEvent : Tool(
         "cancel", "delete", "remove", "move", "reschedule", "postpone", "prepone", "push", "delay", "shift", "change", "call off",
         // Only with a change verb (ruledOutBy): "call the lunch off", "bring the standup forward", "get rid of".
         "call", "bring", "get rid of",
+        // Other ways to cancel or move (ChangeCues.MORE); not "stop" or "put", which ask for much else.
+        "scrap", "kill", "ditch", "axe", "nix", "trash", "bump", "rearrange", "put off",
         "hata", "hatao", "badal", "badlo", "meeting", "event", "appointment", "calendar",
     )
     override val ruledOutBy = ChangeCues.without("${ChangeCues.VERBS}|kar do|karo|kardo") + "|" + ChangeCues.ALARM
@@ -90,7 +100,7 @@ object ChangeEvent : Tool(
     // them changed nothing here.
     override val schema = """
         {"name": "change_event",
-         "description": "Cancel, delete, move, postpone or prepone an event in the calendar, such as cancel tomorrow's lunch or move the dentist to Friday",
+         "description": "Cancel, delete, move, reschedule, postpone or prepone an event in the calendar, such as cancel tomorrow's lunch or move the dentist to Friday",
          "parameters": {"type": "object", "properties": {
            "event": {"type": "string", "description": "The event, in the request's words, such as the dentist"},
            "to": {"type": "string", "description": "The new day or time, such as Friday at 4 pm; empty to cancel"}},

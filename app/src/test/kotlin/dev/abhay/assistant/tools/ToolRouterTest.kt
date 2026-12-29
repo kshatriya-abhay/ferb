@@ -95,4 +95,24 @@ class ToolRouterTest {
         assertThat(route("timer for 15 minutes")).containsExactly("set_timer")
         assertThat(route("turn the torch off")).doesNotContain("change_alarm")
     }
+
+    @Test
+    fun otherWaysToCancelOrMoveGoToTheChangeToolsNotToAddingOne() {
+        // 0.3-beta.2: "scrap my 7 am alarm" and "kill the 6:30 alarm" ran set_alarm (0.23, 0.67),
+        // setting a new alarm, as these verbs ruled change_alarm out.
+        for (request in listOf("scrap my 7 am alarm", "kill the 6:30 alarm", "trash the 5 am alarm", "bump the 7 am alarm to 7:15",
+                "stop the 8 am alarm", "push the 7 am alarm to 7:20", "put the 6 am alarm back to 6:30", "drop the 5:15 alarm")) {
+            assertThat(route(request)).contains("change_alarm")
+            assertThat(route(request)).doesNotContain("set_alarm")
+        }
+        for (request in listOf("push the review to noon", "reschedule the dentist to Friday", "scrap the 3 pm meeting",
+                "kill the standup tomorrow", "put off the meeting with the bank", "rearrange the call with Rahul for Monday")) {
+            assertThat(route(request)).contains("change_event")
+            assertThat(route(request)).containsNoneOf("add_event", "make_call")
+        }
+        // Calling, adding and the music stay theirs.
+        assertThat(route("drop mum a call")).contains("make_call")
+        assertThat(route("put the dentist on my calendar for Friday")).contains("add_event")
+        assertThat(route("kill the music")).doesNotContain("change_alarm")
+    }
 }

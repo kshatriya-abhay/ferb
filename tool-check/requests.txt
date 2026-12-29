@@ -366,6 +366,16 @@ change_event | move the review up to 10 am
 change_event | move the dentist back to 6 pm
 change_event | call the meeting with the bank off
 change_event | get rid of tomorrow's standup
+# Other ways to cancel or move (0.3-beta.2): these verbs ruled change_alarm out, so set_alarm set a new alarm.
+change_alarm | scrap my 7 am alarm
+change_alarm | kill the 6:30 alarm
+change_alarm | trash the 5 am alarm
+change_event | push the review to noon
+change_event | reschedule the dentist to Friday
+change_event | scrap the 3 pm meeting
+none | scrap the last photo
+none | kill the timer
+make_call | drop mum a call
 set_flashlight on=false | turn the torch off
 
 # @hi: Hindi and Hinglish, for the computer's model (Computer mode) only. Neither Needle 3 nor Jev

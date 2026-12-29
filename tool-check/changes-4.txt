@@ -1,0 +1,42 @@
+# Changing and cancelling events and alarms, the fourth fresh set (2026-12-29): written before the
+# 0.3-beta.2 routing change for other change verbs (scrap, kill, push, reschedule…), and never tuned
+# on: run once before the change and once after. Run: TOOL_CHECK_REQUESTS=tool-check/changes-4.txt mise run tool-check.
+# @changes: English
+change_alarm | ditch the 5:45 alarm
+change_alarm | drop my 6 o'clock alarm
+change_alarm | axe tomorrow's 7 am alarm
+change_alarm | nix the 8:15 alarm
+change_alarm | get rid of the 4:30 alarm
+change_alarm | bump my 6 am alarm to 6:20
+change_alarm | push the 7:30 alarm back to 8
+change_alarm | can you put my 6:10 alarm forward to 5:50
+change_alarm | stop my 9 am alarm from going off tomorrow
+change_event | push the budget review to 3 pm
+change_event | bump the team lunch to Thursday
+change_event | reschedule my physio to Monday at 10
+change_event | rearrange the call with Meera for next Tuesday
+change_event | put off the plumber visit till Saturday
+change_event | ditch the yoga class tomorrow
+change_event | drop the 4 pm sync from my calendar
+change_event | scrap Friday's offsite
+change_event | kill the 2 pm catch-up with Arjun
+change_event | move up the vet appointment to 9 am
+# @changes-hinglish
+change_alarm | 6 baje wala alarm hata do
+change_event | kal ki meeting parso kar do
+# @near: near misses
+control_media | kill the music
+none | scrap that, never mind
+none | drop me a message when you're free
+set_volume | bump up the volume
+none | push the button
+control_media | move on to the next song
+none | ditch the plastic bags
+none | the meeting got pushed to Friday, right?
+none | reschedule is a hard word to spell
+show_alarms | did my 7 am alarm go off
+show_agenda | what's on my calendar for Friday
+# @controls
+set_alarm time=05:40 | wake me up at 5:40
+add_event | put a dentist appointment on Monday at 11
+set_timer seconds=600 | set a 10 minute timer

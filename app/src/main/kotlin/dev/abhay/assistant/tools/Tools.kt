@@ -109,7 +109,7 @@ object SetAlarm : Tool(
 
     // Changing or cancelling an alarm is change_alarm's: "change the alarm to 6" called set_alarm at
     // 0.48, over its bar, on the fresh set before change_alarm (2026-11-28), setting a second alarm.
-    override val ruledOutBy = ChangeCues.with("cancel|delete|remove|move|reschedule|postpone|change|turn off|switch off|hata|hatao|badal|badlo|band|${ChangeCues.SPLIT}")
+    override val ruledOutBy = ChangeCues.with("cancel|delete|remove|move|reschedule|postpone|change|turn off|switch off|hata|hatao|badal|badlo|band|push|shift|drop|${ChangeCues.SPLIT}|${ChangeCues.MORE}")
 
     override val schema = """
         {"name": "set_alarm",
@@ -857,7 +857,7 @@ object MakeCall : Tool(
 
     // "Call off the meeting" and "reschedule the call with Rahul" change an event: make_call took
     // them at 0.24 and 0.17 (2026-12-04).
-    override val ruledOutBy = ChangeCues.with("call off|cancel|delete|reschedule|postpone|prepone|move|shift|${ChangeCues.SPLIT}")
+    override val ruledOutBy = ChangeCues.with("call off|cancel|delete|reschedule|postpone|prepone|move|shift|${ChangeCues.SPLIT}|${ChangeCues.MORE}")
 
     override val schema = """
         {"name": "make_call",
