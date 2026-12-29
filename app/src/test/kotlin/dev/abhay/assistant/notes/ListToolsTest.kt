@@ -21,6 +21,15 @@ class ListToolsTest {
     private fun follow(action: FollowUp) = runBlocking { action.run(FollowUpEnv(unusedContext()) { true }) }
 
     @Test
+    fun aPauseSeparatesItemsAsACommaDoes() {
+        // The voice bench (2026-10-29): Gemini Nano writes a list without commas, and a pause as a double space.
+        assertThat(dev.abhay.assistant.tools.Lists.items("milk  eggs  bread")).containsExactly("milk", "eggs", "bread").inOrder()
+        assertThat(dev.abhay.assistant.tools.Lists.items("peanut butter  jam")).containsExactly("peanut butter", "jam").inOrder()
+        // One space is no pause.
+        assertThat(dev.abhay.assistant.tools.Lists.items("peanut butter")).containsExactly("peanut butter")
+    }
+
+    @Test
     fun itemsSplitOnHindisAndToo() {
         // Review P2-25: list items are kept as said, so "aur" and "और" separate them as "and" does.
         assertThat(dev.abhay.assistant.tools.Lists.items("chawal aur dal")).containsExactly("chawal", "dal").inOrder()

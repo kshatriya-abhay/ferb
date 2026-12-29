@@ -157,7 +157,18 @@ class LiveTranscript {
  * null when it asks the phone to do nothing ("NONE": a question, a how-to, chat, a statement, or
  * something the phone can't do).
  */
-data class Rewritten(val said: String, val command: String?)
+data class Rewritten(val said: String, val command: String?) {
+    init {
+        // A blank the rewrite left for what it didn't have ("[contact]", the voice bench, 2026-10-29) isn't
+        // a command: every parser that makes one throws, so the request goes on with the words as said.
+        // Brackets that are in the words as said are the user's own ("note: [x] buy milk").
+        PLACEHOLDER.findAll(command.orEmpty()).firstOrNull { it.value !in said }?.let { throw IllegalArgumentException("it left a blank, ${it.value}") }
+    }
+
+    private companion object {
+        val PLACEHOLDER = Regex("""\[[^\]\n]{1,30}\]|<[^>\n]{1,30}>|\{[^}\n]{1,30}\}""")
+    }
+}
 
 /**
  * Gemini Nano before Needle 3 (the prompt rewrite step, on the phone; Gemma 4 on the computer uses it too): every request, typed or

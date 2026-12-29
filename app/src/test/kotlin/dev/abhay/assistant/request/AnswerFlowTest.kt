@@ -23,6 +23,7 @@ import dev.abhay.assistant.voice.ContentRewrite
 import dev.abhay.assistant.voice.GeminiRewrite
 import dev.abhay.assistant.voice.Rewritten
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** [AnswerFlow]: the rewrite, the tool selection and Needle 3, each step's fallback, and the path it records. */
@@ -213,6 +214,21 @@ class AnswerFlowTest {
         assertThat(got.shown.calls).isEmpty()
         assertThat(got.chain()).isEqualTo("Typed → Rewrite: Gemini Nano → Nothing for the phone to do")
         assertThat(needleAsked).isEmpty()
+    }
+
+    @Test
+    fun aRewriteWithAPlaceholderGoesOnWithTheWordsAsTheyAre() {
+        // The voice bench (2026-10-29): R wrote "[contact]" for a name it didn't have. A blank isn't
+        // a command: the request goes on with the words as said, and the details say why.
+        val got = answer("wake me up at 7:15", pipeline = steps(RewriteStep.Gemini),
+            gemini = { said -> dev.abhay.assistant.voice.GeminiRewrite.parse(said, "Text [contact] that I'm awake at 7:15") })
+        assertThat(got.chain()).isEqualTo("Typed → Rewrite: off (Gemini Nano failed) → Needle 3 (0.81) → Dates: Ferb (Fri 9 Oct, 7:15)")
+        assertThat(got.fallbacks).containsExactly(Fallback("Rewrite", "your words as they are", "Gemini Nano: it left a blank, [contact]"))
+        assertThat(needleAsked.single().first).isEqualTo("wake me up at 7:15")
+        // The rewrite's other parsers read it the same way; brackets in the words as said are the user's own.
+        assertThrows(IllegalArgumentException::class.java) { dev.abhay.assistant.voice.ContentRewrite.parseLine("call him", "Call <name>") }
+        assertThrows(IllegalArgumentException::class.java) { dev.abhay.assistant.voice.ContentRewrite.merged("text him", dev.abhay.assistant.voice.ContentRewrite.Typed("Text {name}", "hi")) }
+        assertThat(dev.abhay.assistant.voice.GeminiRewrite.parse("note: [x] buy milk", "Make a note: \"[x] buy milk\"").command).contains("[x]")
     }
 
     @Test

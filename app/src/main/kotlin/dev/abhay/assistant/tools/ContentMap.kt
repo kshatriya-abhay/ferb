@@ -100,7 +100,10 @@ class ContentMap(private val latin: (String) -> String) {
         val words = words(said)
         val spans = listOfNotNull(if (a.isNotEmpty()) spanOf(a, said) else null, q?.let { spanOf(it, said) }).filter { it.score >= OK }
         if (spans.isEmpty()) return Content(q ?: a.ifEmpty { null }, false)
-        fun text(from: Int, until: Int) = edges(words.subList(from, until).joinToString(" "))
+        // A pause between kept words (Gemini Nano writes one as a double space) stays one, as a list's
+        // items are told apart by it (the voice bench, 2026-10-29); any other gap is a space, as before.
+        val pauses = pauses(said)
+        fun text(from: Int, until: Int) = edges((from until until).joinToString("") { i -> (if (i > from) (if (pauses[i]) "  " else " ") else "") + words[i] })
         if (spans.size == 2) {
             val (s1, s2) = spans
             if (maxOf(s1.from, s2.from) <= minOf(s1.until, s2.until) + 2) return Content(text(minOf(s1.from, s2.from), maxOf(s1.until, s2.until)), true)
@@ -157,6 +160,10 @@ class ContentMap(private val latin: (String) -> String) {
 
         /** [command] with its quoted parts emptied, for the tool router: the content's words name no tool. */
         fun masked(command: String): String = QUOTE.replace(command) { m -> quote(m) { "" } }
+
+        /** For each of [said]'s [words], whether a pause (two spaces or more) comes before it. */
+        private fun pauses(said: String): List<Boolean> =
+            Regex("""(\s*)\S+""").findAll(said.trim()).map { it.groupValues[1].length >= 2 && it.groupValues[1].all { c -> c == ' ' } }.toList()
 
         /** The words, split on white space as Python's str.split(). */
         fun words(s: String): List<String> = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }

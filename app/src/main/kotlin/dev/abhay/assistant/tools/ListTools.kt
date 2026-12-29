@@ -17,12 +17,13 @@ internal object Lists {
 
     /**
      * The items a request names: "milk, eggs and bread" → milk, eggs, bread. Items are kept as said
-     * (the content fix), so Hindi's "and" separates them too: "chawal aur dal", "चावल और दाल".
+     * (the content fix), so Hindi's "and" separates them too: "chawal aur dal", "चावल और दाल"; and a
+     * pause, as Gemini Nano writes it (two spaces), as a comma does: "milk  eggs  bread".
      */
     fun items(text: String): List<String> =
         // "ek aur doodh" is one more milk, one item: "aur" after a count doesn't separate (review P2-76).
         text.replace(ONE_MORE) { it.value.replace(Regex("""aur|और"""), KEEP) }
-            .split(Regex(""",|;|\b(?:and|aur)\b|(?<![\p{L}\p{M}])और(?![\p{L}\p{M}])|\n"""))
+            .split(Regex(""",|;|\b(?:and|aur)\b|(?<![\p{L}\p{M}])और(?![\p{L}\p{M}])|\n| {2,}"""))
             .map { it.replace(KEEP, "aur").trim().trim('.', '"').trim() }.filter { it.isNotEmpty() }
 
     private val ONE_MORE = Regex("""(?i)(?:\b(?:ek|\d+)|(?<![\p{L}\p{M}])एक)\s+(?:aur\b|और(?![\p{L}\p{M}]))""")

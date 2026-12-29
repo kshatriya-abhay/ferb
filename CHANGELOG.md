@@ -7,6 +7,9 @@
 - A message or note that names another action is no longer run as that action: "text Priya to open Zomato" sends the text, and asks first if Needle 3 picked opening Zomato.
 - Yearly events: "add Maa's birthday on 9 March every year" adds an all-day event that repeats every year (with a time, at that time). Other repeating events still ask first, as before.
 - Dates: "12 March at 11" is 11:00 (it was 12:00); a time inside the message or reminder text is no longer taken as the request's ("remind me at 8 tonight that my train leaves at 9:15" is 8 pm); ordinal dates ("the fifth of December", "15th", "15 तारीख") are read.
+- Spoken lists: items said with a pause between them ("milk… eggs… bread") are separate items, as Gemini Nano writes no commas.
+- "saadhe chaar baje" is 4:30, as "saade" and "साढ़े" were (it was 4:00); "sawa" and "pone" too.
+- A rewrite that leaves a blank, such as "[contact]", is no longer used: the request goes on with your words as said, and the details say why.
 
 ## 0.3-beta.1
 

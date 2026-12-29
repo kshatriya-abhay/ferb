@@ -71,6 +71,16 @@ class ContentFlowTest {
     }
 
     @Test
+    fun listItemsSaidWithPausesAreSeparateItems() {
+        // Gemini Nano's transcript: no commas, a pause as a double space (the voice bench, 2026-10-29).
+        val said = "add milk  eggs  bread to my shopping list"
+        val got = answer(said, typed(said, "Add \"milk eggs bread\" to my shopping list", "milk eggs bread"),
+            reply(0.9, ToolCall("add_to_list", mapOf("list" to "shopping", "items" to "milk eggs bread"))))
+        val items = got.shown.calls.single().arguments["items"] as String
+        assertThat(dev.abhay.assistant.tools.Lists.items(items)).containsExactly("milk", "eggs", "bread").inOrder()
+    }
+
+    @Test
     fun hindiListItemsKeptAsSaidAreStillTwoItems() {
         // Review P2-25: the H2 prompt's own example. The items are kept as said, "chawal aur dal",
         // and Lists.items split only on English "and", so they were added as one item.

@@ -252,9 +252,10 @@ object DateResolver {
         // Hindi amounts with an hour: saade (+30), sava (+15), paune (-15).
         val hours = (HINDI_NUMBERS.keys + ENGLISH_NUMBERS.keys).joinToString("|") + """|\d{1,2}"""
         fun hour(w: String) = w.toIntOrNull() ?: HINDI_NUMBERS[w] ?: ENGLISH_NUMBERS.getValue(w)
-        t = t.replace(Regex("""\bsaa?de\s+($hours)\b""")) { "${hour(it.groupValues[1])}:30" }
-            .replace(Regex("""\bsava\s+($hours)\b""")) { "${hour(it.groupValues[1])}:15" }
-            .replace(Regex("""\bpaune\s+($hours)\b""")) { val h = hour(it.groupValues[1]) - 1; "${if (h == 0) 12 else h}:45" }
+        // Every Roman spelling the voice bench and Gemini Nano gave (2026-10-29): saadhe, sadhe, saarhe; sawa; pone.
+        t = t.replace(Regex("""\b(?:saa?de|saa?dhe|saa?rhe)\s+($hours)\b""")) { "${hour(it.groupValues[1])}:30" }
+            .replace(Regex("""\bsa[vw]a\s+($hours)\b""")) { "${hour(it.groupValues[1])}:15" }
+            .replace(Regex("""\bp(?:au|o)ne\s+($hours)\b""")) { val h = hour(it.groupValues[1]) - 1; "${if (h == 0) 12 else h}:45" }
         // Spelled-out minutes after an hour (2026-11-15): "seven thirty" 7:30, "ten fifteen", "eight forty five",
         // "six oh five"; not a length ("five ten minutes").
         val minutes = MINUTE_WORDS.keys.sortedByDescending { it.length }.joinToString("|")

@@ -121,6 +121,17 @@ class DateResolverTest {
     }
 
     @Test
+    fun halfPastInEveryRomanSpelling() {
+        // The voice bench's fraction fix (2026-10-29): "saadhe" lost its half hour (16:00), as "sade" and "saade" didn't.
+        assertThat(at("kal saadhe chaar baje yaad dilana")).isEqualTo(on(11, 5, 16, 30))
+        assertThat(at("kal sadhe chaar baje yaad dilana")).isEqualTo(on(11, 5, 16, 30))
+        assertThat(at("kal sade chaar baje yaad dilana")).isEqualTo(on(11, 5, 16, 30))
+        assertThat(at("kal saarhe chaar baje yaad dilana")).isEqualTo(on(11, 5, 16, 30))
+        assertThat(at("kal sawa chaar baje yaad dilana")).isEqualTo(on(11, 5, 16, 15))
+        assertThat(at("kal pone chaar baje yaad dilana")).isEqualTo(on(11, 5, 15, 45))
+    }
+
+    @Test
     fun hindiNumberWordsAsShrutiWritesThem() {
         // Shruti writes numbers as words, Hindi in Devanagari, English words in Latin, no
         // punctuation. The first two are its own transcripts of voice-bench clips (2026-12-11).
