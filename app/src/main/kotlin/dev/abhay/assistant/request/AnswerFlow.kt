@@ -131,6 +131,10 @@ class AnswerFlow(
         // Routed once per text: the text Needle 3 gets, and the words as said when they differ.
         val masked = route(routedBy, enabled, configs)
         val saidRouted = if (routedBy == said) masked else route(said, enabled, configs)
+        // The words as said less the words to keep (the command's quotes, found in them): a note
+        // about calling someone names only notes (0.3-beta.2, the other-tool guard).
+        val left = command?.let { withoutKept(said, ContentMap.quoted(it)) } ?: said
+        val leftRouted = if (left == said) saidRouted else route(left, enabled, configs)
         // A quote can hold the only word that names the tool ("Add \"Meeting with …\" Tuesday 3 to 4 pm",
         // 2026-11-15): when the command names none, the words as said route it.
         val routed = masked.ifEmpty { saidRouted }
@@ -147,7 +151,7 @@ class AnswerFlow(
         val reply = askNeedle(text, enabled, selection.tools)
         if (enabled.isNotEmpty()) trail.path += needleStep(reply)
         // One clock for the request: the time guard and every timed call read the same day.
-        val guarded = guard(reply, said, command, routed, saidRouted, now(), trail)
+        val guarded = guard(reply, said, command, routed, saidRouted, leftRouted, now(), trail)
         val verdict = decide(guarded, configs, text, said, command)
         return Answer(
             shown = guarded.shown,
@@ -296,7 +300,7 @@ class AnswerFlow(
      */
     private class Guarded(val shown: NeedleReply, val gated: List<DateGate.Gated?>, val asks: List<Guard>, val otherTool: Boolean)
 
-    private fun guard(reply: NeedleReply, said: String, command: String?, routed: List<Tool>, saidRouted: List<Tool>, at: ZonedDateTime, trail: Trail): Guarded {
+    private fun guard(reply: NeedleReply, said: String, command: String?, routed: List<Tool>, saidRouted: List<Tool>, leftRouted: List<Tool>, at: ZonedDateTime, trail: Trail): Guarded {
         fun timed(tools: List<Tool>) = tools.map { it.name }.filter(DateGate::timed)
         // Timed calls (2026-10-25, the blind date round): the engine held one back but the router
         // names that timed tool alone, so it comes back to be weighed (gate E).
@@ -309,8 +313,14 @@ class AnswerFlow(
         val asks = buildList {
             if (mapped.any { it.notSaid }) add(Guard.NotSaid)
             if (command != null && calls.isNotEmpty()) {
+                // Content that names another action isn't that action ("make a note to call Rahul"
+                // run as the call: 0.2's final check). What's left of the words as said once the words
+                // to keep are out names other tools; or names none, and the call's tool is named only
+                // inside the words to keep.
+                val first = calls.first().name
+                val left = leftRouted.map { it.name }
                 val named = saidRouted.map { it.name }
-                if (named.isNotEmpty() && calls.first().name !in named) add(Guard.OtherTool)
+                if (if (left.isNotEmpty()) first !in left else first in named) add(Guard.OtherTool)
                 val (fromSaid, fromCommand) = DateGate.readings(TIME_GUARD_TOOL, said, command, at, kept.firstOrNull { it != null })
                 if (fromSaid !is DateGate.Read.Ask && fromCommand is DateGate.Read.Ask) add(Guard.TimeDropped)
             }
@@ -331,6 +341,13 @@ class AnswerFlow(
         val otherTool = calls.any { DateGate.timed(it.name) && saidTimed.isNotEmpty() && it.name !in saidTimed }
         asks.forEach { trail.path += Step("Asks first", it.why) }
         return Guarded(shown, gated, asks, otherTool)
+    }
+
+    /** [said] without the words [quotes] map to ([ContentMap.spanOf], where they match well enough). */
+    private fun withoutKept(said: String, quotes: List<String>): String {
+        val spans = quotes.mapNotNull { content.spanOf(it, said) }.filter { it.score >= ContentMap.OK }
+        if (spans.isEmpty()) return said
+        return ContentMap.words(said).filterIndexed { i, _ -> spans.none { i >= it.from && i < it.until } }.joinToString(" ")
     }
 
     /** A call with its content argument as said ([kept], where it mapped), and whether it couldn't be found there ([notSaid]). */

@@ -112,6 +112,35 @@ class ContentFlowTest {
     }
 
     @Test
+    fun contentThatNamesAnotherActionIsntRunAsThatAction() {
+        // 0.2's final check: a note about calling someone, and a text asking someone to open an app,
+        // were run as the call and the app (Gemini Nano 5 times, Gemma 4 once). The other-tool guard
+        // read the whole request, words to keep and all, so "call" and "open" named those tools.
+        val note = "make a note to call Rahul tomorrow"
+        val asNote = answer(note, typed(note, "Call Rahul tomorrow", "call Rahul tomorrow"), reply(0.95, ToolCall("make_call", mapOf("name" to "Rahul"))))
+        assertThat(asNote.asks).contains(AnswerFlow.Guard.OtherTool.why)
+        assertThat(asNote.verdict.decision).isEqualTo(Decision.Confirm)
+        val text = "text Priya to open Zomato"
+        val asText = answer(text, typed(text, "Open Zomato", "open Zomato"), reply(0.95, ToolCall("open_app", mapOf("app_name" to "Zomato"))))
+        assertThat(asText.asks).contains(AnswerFlow.Guard.OtherTool.why)
+        // Nothing left names a tool, and the call's only word is inside the words to keep.
+        val tell = "Priya ko bolo please open Zomato"
+        val asTell = answer(tell, typed(tell, "Open Zomato", "please open Zomato"), reply(0.95, ToolCall("open_app", mapOf("app_name" to "Zomato"))))
+        assertThat(asTell.asks).contains(AnswerFlow.Guard.OtherTool.why)
+    }
+
+    @Test
+    fun theRightToolForContentThatNamesAnotherDoesntAsk() {
+        val note = "make a note to call Rahul tomorrow"
+        val got = answer(note, typed(note, "Make a note", "call Rahul tomorrow"), reply(0.95, ToolCall("create_note", mapOf("text" to "call Rahul tomorrow"))))
+        assertThat(got.asks).isEmpty()
+        // A plain call, nothing to keep: as before.
+        val call = "please call Rahul"
+        val plain = answer(call, Rewritten(call, "Call Rahul"), reply(0.95, ToolCall("make_call", mapOf("name" to "Rahul"))))
+        assertThat(plain.asks).isEmpty()
+    }
+
+    @Test
     fun aTimeTheCommandDroppedAsks() {
         val said = "text Asha at 6 pm that the gate is open"
         val got = answer(said, typed(said, "Send a text to Asha", "the gate is open"),
