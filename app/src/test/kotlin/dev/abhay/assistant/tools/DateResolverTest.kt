@@ -336,8 +336,12 @@ class DateResolverTest {
 
     @Test
     fun annuallyAndYearlyRepeatOnTheirDate() {
-        assertThat(at("Maa's birthday on 9 March annually", Kind.Event)).isEqualTo(Resolved.At(LocalDateTime.of(2027, 3, 9, 9, 0), DateResolver.Rule.Yearly))
-        assertThat(at("anniversary every year on the 2nd of February", Kind.Event)).isEqualTo(Resolved.At(LocalDateTime.of(2027, 2, 2, 9, 0), DateResolver.Rule.Yearly))
-        assertThat(at("har saal 20 november ko bhaiya ka birthday", Kind.Event)).isEqualTo(Resolved.At(LocalDateTime.of(2026, 11, 20, 9, 0), DateResolver.Rule.Yearly))
+        // An event with no time said is all day, on its next date (2026-12-29: yearly events are made now).
+        assertThat(at("Maa's birthday on 9 March annually", Kind.Event)).isEqualTo(Resolved.Day(LocalDate.of(2027, 3, 9), DateResolver.Rule.Yearly))
+        assertThat(at("anniversary every year on the 2nd of February", Kind.Event)).isEqualTo(Resolved.Day(LocalDate.of(2027, 2, 2), DateResolver.Rule.Yearly))
+        assertThat(at("har saal 20 november ko bhaiya ka birthday", Kind.Event)).isEqualTo(Resolved.Day(LocalDate.of(2026, 11, 20), DateResolver.Rule.Yearly))
+        // With a time, at it; a reminder with none at the default hour, as before.
+        assertThat(at("dinner for our anniversary every year on 2 February at 8 pm", Kind.Event)).isEqualTo(Resolved.At(LocalDateTime.of(2027, 2, 2, 20, 0), DateResolver.Rule.Yearly))
+        assertThat(at("remind me about Maa's birthday every year on 9 March")).isEqualTo(Resolved.At(LocalDateTime.of(2027, 3, 9, 9, 0), DateResolver.Rule.Yearly))
     }
 }

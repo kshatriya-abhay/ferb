@@ -5,6 +5,7 @@
 - Shruti is removed: it heard no better than Gemini Nano or Gemma 4 (through Ferb Link), which both hear English and Hindi. If you picked it, Whistle hears instead, your other choices stay, and its copied model (30 MB) is deleted.
 - More ways to cancel or move an alarm or event reach Change alarms and Change events: "scrap my 7 am alarm", "kill the 6:30 alarm", "reschedule the dentist to Friday", "scrap the meeting". They no longer set a new alarm or offer a new event.
 - A message or note that names another action is no longer run as that action: "text Priya to open Zomato" sends the text, and asks first if Needle 3 picked opening Zomato.
+- Yearly events: "add Maa's birthday on 9 March every year" adds an all-day event that repeats every year (with a time, at that time). Other repeating events still ask first, as before.
 - Dates: "12 March at 11" is 11:00 (it was 12:00); a time inside the message or reminder text is no longer taken as the request's ("remind me at 8 tonight that my train leaves at 9:15" is 8 pm); ordinal dates ("the fifth of December", "15th", "15 तारीख") are read.
 
 ## 0.3-beta.1

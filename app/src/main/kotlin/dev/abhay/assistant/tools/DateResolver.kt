@@ -25,7 +25,7 @@ object DateResolver {
 
     sealed interface Resolved {
         data class At(val at: LocalDateTime, val rule: Rule? = null) : Resolved
-        data class Day(val day: LocalDate) : Resolved
+        data class Day(val day: LocalDate, val rule: Rule? = null) : Resolved
         data class Ask(val why: String) : Resolved
     }
 
@@ -89,7 +89,13 @@ object DateResolver {
                 while (!first.isAfter(now)) first = first.plusMonths(1)
                 return Resolved.At(first, rule)
             }
-            // Yearly on a date: that date next year when it's passed ("every year on 5 March").
+            // Yearly on a date: that date next year when it's passed ("every year on 5 March"). An
+            // event with no time said is all day on it, as one that doesn't repeat.
+            if (rule == Rule.Yearly && day != null && kind == Kind.Event && said == null) {
+                var date = day.date
+                while (date.isBefore(today)) date = date.plusYears(1)
+                return Resolved.Day(date, rule)
+            }
             if (rule == Rule.Yearly && day != null) {
                 while (!first.isAfter(now)) first = first.plusYears(1)
                 return Resolved.At(first, rule)

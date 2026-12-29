@@ -210,13 +210,29 @@ class CalendarBook(
             return found
         }
 
+        /** An event's start and how it ends: [end], or for a repeating one its [rrule] and [duration]. */
+        data class Timing(val begin: Long, val end: Long?, val rrule: String?, val duration: String?)
+
+        /**
+         * The provider's fields for an event from [begin] to [end]: a repeating one has an RRULE and
+         * a DURATION in place of DTEND (CalendarContract.Events), in days when it's all day.
+         */
+        fun timing(begin: Long, end: Long, allDay: Boolean, repeat: dev.abhay.assistant.reminders.Repeat?): Timing {
+            repeat ?: return Timing(begin, end, null, null)
+            val length = if (allDay) "P${(end - begin) / 86_400_000}D" else "PT${(end - begin) / 1000}S"
+            return Timing(begin, null, "FREQ=${repeat.name.uppercase(java.util.Locale.ROOT)}", length)
+        }
+
         /** Adds an event to [calendar]; its id, or null if the provider refused it. All-day events are UTC midnights. */
-        fun add(context: Context, calendar: Long, title: String, begin: Long, end: Long, allDay: Boolean, zone: ZoneId = ZoneId.systemDefault()): Long? {
+        fun add(context: Context, calendar: Long, title: String, begin: Long, end: Long, allDay: Boolean, zone: ZoneId = ZoneId.systemDefault(), repeat: dev.abhay.assistant.reminders.Repeat? = null): Long? {
+            val timing = timing(begin, end, allDay, repeat)
             val values = ContentValues().apply {
                 put(Events.CALENDAR_ID, calendar)
                 put(Events.TITLE, title)
-                put(Events.DTSTART, begin)
-                put(Events.DTEND, end)
+                put(Events.DTSTART, timing.begin)
+                timing.end?.let { put(Events.DTEND, it) }
+                timing.rrule?.let { put(Events.RRULE, it) }
+                timing.duration?.let { put(Events.DURATION, it) }
                 put(Events.ALL_DAY, if (allDay) 1 else 0)
                 put(Events.EVENT_TIMEZONE, if (allDay) "UTC" else zone.id)
             }
@@ -239,10 +255,11 @@ class CalendarBook(
          * The calendar app's new-event screen, filled in (ACTION_INSERT needs no permission; the user
          * saves it there): for when Ferb may not add events itself.
          */
-        fun insertIntent(title: String, begin: Long, end: Long, allDay: Boolean) = Intent(Intent.ACTION_INSERT, Events.CONTENT_URI)
+        fun insertIntent(title: String, begin: Long, end: Long, allDay: Boolean, repeat: dev.abhay.assistant.reminders.Repeat? = null) = Intent(Intent.ACTION_INSERT, Events.CONTENT_URI)
             .putExtra(Events.TITLE, title)
             .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
             .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
             .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay)
+            .apply { timing(begin, end, allDay, repeat).rrule?.let { putExtra(Events.RRULE, it) } }
     }
 }

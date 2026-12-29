@@ -31,6 +31,37 @@ class DateGateTest {
     }
 
     @Test
+    fun aYearlyEventIsMadeAndOtherRepeatsStillAsk() {
+        // 2026-12-29: a yearly event goes in the calendar with its repeat; all day when no time is said.
+        val day = DateGate.apply(AddEvent.name, mapOf("title" to "Maa's birthday"), "add Maa's birthday on 9 March every year", null, zoned)
+        assertThat(day.agreed).isTrue()
+        assertThat(day.time).isEqualTo(FerbTime(day = java.time.LocalDate.of(2027, 3, 9), repeat = dev.abhay.assistant.reminders.Repeat.Yearly))
+        val timed = DateGate.apply(AddEvent.name, mapOf("title" to "anniversary dinner"), "anniversary dinner every year on 2 February at 8 pm", null, zoned)
+        assertThat(timed.agreed).isTrue()
+        assertThat(timed.time?.at).isEqualTo(LocalDateTime.of(2027, 2, 2, 20, 0))
+        assertThat(timed.time?.repeat).isEqualTo(dev.abhay.assistant.reminders.Repeat.Yearly)
+        // Monthly, daily, weekdays: still not made.
+        assertThat(DateGate.apply(AddEvent.name, mapOf("title" to "rent"), "add rent every month on the 1st at 10 am", null, zoned).time!!.ask)
+            .isEqualTo("repeating events aren't supported yet")
+    }
+
+    @Test
+    fun aYearlyEventsPlanRepeatsAndSaysSo() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val allDay = AddEvent.plan("Maa's birthday", FerbTime(day = java.time.LocalDate.of(2027, 3, 9), repeat = dev.abhay.assistant.reminders.Repeat.Yearly), zone)!!
+        assertThat(AddEvent.describe(allDay, now.toLocalDate())).isEqualTo("Tue 9 Mar 2027, all day, every year")
+        // The provider's fields: a repeating event has a DURATION and no DTEND (CalendarContract.Events).
+        assertThat(CalendarBook.timing(allDay.begin, allDay.end, allDay.allDay, allDay.repeat))
+            .isEqualTo(CalendarBook.Companion.Timing(allDay.begin, end = null, rrule = "FREQ=YEARLY", duration = "P1D"))
+        val timed = AddEvent.plan("Dinner", FerbTime(at = LocalDateTime.of(2027, 2, 2, 20, 0), repeat = dev.abhay.assistant.reminders.Repeat.Yearly, lengthMinutes = 90), zone)!!
+        assertThat(CalendarBook.timing(timed.begin, timed.end, timed.allDay, timed.repeat).duration).isEqualTo("PT5400S")
+        // A one-off, as before: its end, no repeat.
+        val once = AddEvent.plan("Dinner", FerbTime(at = LocalDateTime.of(2027, 2, 2, 20, 0)), zone)!!
+        assertThat(CalendarBook.timing(once.begin, once.end, once.allDay, once.repeat)).isEqualTo(CalendarBook.Companion.Timing(once.begin, once.end, null, null))
+        assertThat(AddEvent.describe(once, now.toLocalDate())).doesNotContain("every")
+    }
+
+    @Test
     fun everyReasonToAskIsKept() {
         // Review P2-43: the disagreement's reason replaced the earlier one, so a repeating alarm could be
         // confirmed without the user hearing it won't repeat.

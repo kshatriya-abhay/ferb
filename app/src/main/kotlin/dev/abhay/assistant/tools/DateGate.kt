@@ -28,7 +28,7 @@ object DateGate {
     /** What a text says, read for [tool]: a moment (with a repeat), a day, a length, or why to ask. */
     sealed interface Read {
         data class At(val at: LocalDateTime, val rule: DateResolver.Rule?) : Read
-        data class Day(val day: LocalDate) : Read
+        data class Day(val day: LocalDate, val rule: DateResolver.Rule? = null) : Read
         data class Length(val seconds: Int) : Read
         data class Ask(val why: String) : Read
     }
@@ -52,7 +52,7 @@ object DateGate {
         }
         return when (val r = resolved) {
             is DateResolver.Resolved.At -> Read.At(r.at, r.rule)
-            is DateResolver.Resolved.Day -> Read.Day(r.day)
+            is DateResolver.Resolved.Day -> Read.Day(r.day, r.rule)
             is DateResolver.Resolved.Ask -> Read.Ask(r.why)
         }
     }
@@ -89,9 +89,16 @@ object DateGate {
     private val CLOCK = DateTimeFormatter.ofPattern("H:mm", Locale.US)
 
     /** As the details and the card show it: "Sat 31 Oct, 9:00", "Sat 31 Oct", "10 min". */
+    /** An event's repeat: yearly, or none; another repeat adds why it asks. */
+    private fun eventRepeat(rule: DateResolver.Rule?, asks: MutableList<String>): dev.abhay.assistant.reminders.Repeat? = when (rule) {
+        null -> null
+        DateResolver.Rule.Yearly -> rule.repeat
+        else -> { asks += "repeating events aren't supported yet"; null }
+    }
+
     fun shown(r: Read): String = when (r) {
         is Read.At -> r.at.format(DAY) + ", " + r.at.format(CLOCK) + (r.rule?.let { ", ${it.key}" } ?: "")
-        is Read.Day -> r.day.format(DAY)
+        is Read.Day -> r.day.format(DAY) + (r.rule?.let { ", ${it.key}" } ?: "")
         is Read.Length -> SetTimer.duration(r.seconds)
         is Read.Ask -> r.why
     }
@@ -166,10 +173,9 @@ object DateGate {
                     if (pick.rule != null) asks += "repeating alarms aren't supported yet"
                 }
                 // Reminders repeat daily, weekly, monthly or yearly; not on weekdays only, yet.
-                // An event repeats nowhere yet (no RRULE): it asks, as an alarm does (review P2-78).
+                // An event repeats yearly (2026-12-29); any other repeat asks, as an alarm's does (review P2-78).
                 AddEvent.name -> {
-                    time = time.copy(at = pick.at); out[param] = shown(pick)
-                    if (pick.rule != null) asks += "repeating events aren't supported yet"
+                    time = time.copy(at = pick.at, repeat = eventRepeat(pick.rule, asks)); out[param] = shown(pick)
                 }
                 else -> if (pick.rule == DateResolver.Rule.Weekdays) {
                     time = time.copy(at = pick.at); asks += "reminders can't repeat on weekdays only yet"; out[param] = shown(pick)
@@ -177,7 +183,7 @@ object DateGate {
                     time = time.copy(at = pick.at, repeat = pick.rule?.repeat); out[param] = shown(pick)
                 }
             }
-            is Read.Day -> { time = time.copy(day = pick.day); out[param] = pick.day.toString() }
+            is Read.Day -> { time = time.copy(day = pick.day, repeat = eventRepeat(pick.rule, asks)); out[param] = shown(pick) }
             is Read.Length -> { time = time.copy(seconds = pick.seconds); out[param] = "${pick.seconds} seconds" }
             is Read.Ask -> {}
         }

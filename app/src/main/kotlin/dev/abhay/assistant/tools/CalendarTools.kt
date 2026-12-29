@@ -145,7 +145,7 @@ object AddEvent : Tool(
     override fun grounded(arguments: Map<String, Any?>, request: String) = Tools.mostlySaid(arguments.text("title"), request)
 
     /** An event worked out from a request: [begin] and [end] in epoch milliseconds (UTC midnights when [allDay]). */
-    data class Planned(val title: String, val day: LocalDate, val start: LocalTime?, val endTime: LocalTime?, val endDay: LocalDate, val begin: Long, val end: Long) {
+    data class Planned(val title: String, val day: LocalDate, val start: LocalTime?, val endTime: LocalTime?, val endDay: LocalDate, val begin: Long, val end: Long, val repeat: dev.abhay.assistant.reminders.Repeat? = null) {
         val allDay get() = start == null
     }
 
@@ -156,17 +156,23 @@ object AddEvent : Tool(
     fun plan(title: String, time: FerbTime, zone: ZoneId): Planned? {
         val start = time.at ?: return time.day?.let { day ->
             val begin = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            Planned(title, day, null, null, day, begin, day.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+            Planned(title, day, null, null, day, begin, day.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), time.repeat)
         }
         val end = start.plusMinutes((time.lengthMinutes ?: 60).toLong())
-        return Planned(title, start.toLocalDate(), start.toLocalTime(), end.toLocalTime(), end.toLocalDate(), start.atZone(zone).toInstant().toEpochMilli(), end.atZone(zone).toInstant().toEpochMilli())
+        return Planned(title, start.toLocalDate(), start.toLocalTime(), end.toLocalTime(), end.toLocalDate(), start.atZone(zone).toInstant().toEpochMilli(), end.atZone(zone).toInstant().toEpochMilli(), time.repeat)
     }
 
-    /** "Fri 9 Oct, 17:00–18:00", or "Fri 9 Oct, all day". */
+    /** "Fri 9 Oct, 17:00–18:00", or "Fri 9 Oct, all day"; ", every year" when it repeats. */
     fun describe(p: Planned, today: LocalDate): String = dayName(p.day, today) + ", " + when {
         p.start == null -> "all day"
         p.endDay != p.day -> "${clockTime(p.start)} – ${dayName(p.endDay, today)} ${clockTime(p.endTime!!)}"
         else -> "${clockTime(p.start)}–${clockTime(p.endTime!!)}"
+    } + when (p.repeat) {
+        null -> ""
+        dev.abhay.assistant.reminders.Repeat.Daily -> ", every day"
+        dev.abhay.assistant.reminders.Repeat.Weekly -> ", every week"
+        dev.abhay.assistant.reminders.Repeat.Monthly -> ", every month"
+        dev.abhay.assistant.reminders.Repeat.Yearly -> ", every year"
     }
 
     override fun prepare(arguments: Map<String, Any?>, env: PrepareEnv): Prepared {
@@ -195,7 +201,7 @@ object AddEvent : Tool(
         val detail = listOfNotNull("In ${calendar.name}", clash, past).joinToString("\n")
         return Prepared.Ready(summary, opensApp = false, detail = detail, confirm = "Add") { context ->
             if (!CalendarBook.canWrite(context)) return@Ready openToSave(context, planned)
-            val id = CalendarBook.add(context, calendar.id, title, planned.begin, planned.end, planned.allDay, zone)
+            val id = CalendarBook.add(context, calendar.id, title, planned.begin, planned.end, planned.allDay, zone, planned.repeat)
                 ?: return@Ready Outcome.Failed("The calendar didn't take the event")
             added(title, whenText, calendar.name, id, planned)
         }
@@ -220,6 +226,6 @@ object AddEvent : Tool(
             val zone = ZoneId.systemDefault()
             p.day.atStartOfDay(zone).toInstant().toEpochMilli() to p.day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         } else p.begin to p.end
-        return Tools.start(context, CalendarBook.insertIntent(p.title, begin, end, p.allDay), "Event opened in your calendar app, to save there")
+        return Tools.start(context, CalendarBook.insertIntent(p.title, begin, end, p.allDay, p.repeat), "Event opened in your calendar app, to save there")
     }
 }
