@@ -6,6 +6,12 @@ package dev.abhay.assistant.voice
  * 64% of its rows on Gemma 4 and 57% on Gemini Nano, against 10% and 19% with [GeminiRewrite.PROMPT_R2],
  * with no time wrong, no control row broken and no more commands run.
  *
+ * H3, H2 plus the voice bench's prompt fixes (stray openers left out; NONE for complaints and money;
+ * no placeholders; "Call mummy"), was dropped on 2026-12-29: on 27 dev rows on Gemma 4 it scored as
+ * H2 (24/27, twice). H2 already did what the fixes ask there, and both missed paying, transferring
+ * and a Hinglish past statement, none of which Needle 3 then runs (each calls nothing or is held
+ * back). The bench's misses were Gemini Nano's, under R: a phone run is what would show H3's worth.
+ *
  * The rewrite answers with two fields, typed: [Typed.command], the whole request as one English command
  * written from the request (its action, day and time, person and list), with what the user wants
  * written down or sent quoted in it; and [Typed.content], those words alone, copied as said. Ferb
