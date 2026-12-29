@@ -127,3 +127,13 @@ dependencies {
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
 }
+
+// The evals read FERB_* variables (FERB_EVAL=1, the files they score): Gradle doesn't see them, so a
+// rerun with other values was skipped as up to date and an old report read (2026-12-29). They're
+// the unit tests' inputs, and an eval always runs.
+tasks.withType<Test>().configureEach {
+    val ferb = providers.environmentVariablesPrefixedBy("FERB_")
+    inputs.property("ferbEnv", ferb.map { it.toSortedMap().toString() })
+    outputs.upToDateWhen { ferb.get()["FERB_EVAL"] != "1" }
+}
+

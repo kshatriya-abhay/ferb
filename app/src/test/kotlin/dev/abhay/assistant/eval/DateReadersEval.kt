@@ -140,7 +140,7 @@ class DateReadersEval {
     fun score() {
         assumeTrue("FERB_EVAL=1", System.getenv("FERB_EVAL") == "1")
         val set = (System.getenv("FERB_EVAL_SET") ?: "datetime-v2.txt").also(EvalSets::requireOpen)
-        val needleR = System.getenv("FERB_EVAL_NEEDLE_R")?.let(::File)
+        val needleR = EvalSets.input("FERB_EVAL_NEEDLE_R")
         assumeTrue("FERB_EVAL_NEEDLE_R", needleR?.exists() == true)
         val lines = File(repo, "tool-check/$set").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.let { raws ->
             // Sections again, in order, for the rows.
@@ -177,7 +177,7 @@ class DateReadersEval {
             return t.takeIf { said.isEmpty() || it in said }
         }
 
-        val device = System.getenv("FERB_EVAL_DEVICE")?.let(::File)
+        val device = EvalSets.input("FERB_EVAL_DEVICE")
         val laptop = mapOf("A0" to DateReaders.A0, "A1" to DateReaders.A1, "NDP" to DateReaders.NDP, "APP" to DateReaders.APP)
         val devices = listOf("MLKIT", "TC").mapNotNull { n -> device?.let { DateReaders.device(File(it, "reader-${n.lowercase()}.jsonl")) }?.let { n to it } }.toMap()
 

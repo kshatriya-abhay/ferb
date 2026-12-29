@@ -22,7 +22,7 @@ class ContentTimeEval {
         assumeTrue("FERB_EVAL=1", System.getenv("FERB_EVAL") == "1")
         // Skipped, not passed, with no input (review P2-184).
         assumeTrue("FERB_EVAL_TIMES_IN", System.getenv("FERB_EVAL_TIMES_IN") != null)
-        val input = File(System.getenv("FERB_EVAL_TIMES_IN")!!)
+        val input = EvalSets.input("FERB_EVAL_TIMES_IN")!!
         val out = StringBuilder()
         for (line in input.readLines().filter { it.isNotBlank() }) {
             val o = JSONObject(line)
@@ -34,7 +34,7 @@ class ContentTimeEval {
                 .put("command", g.rewritten?.let(::format) ?: JSONObject.NULL)
                 .put("ferb", if (g.agreed) format(g.said) else "ask").toString()).append('\n')
         }
-        File(System.getenv("FERB_EVAL_TIMES_OUT")).writeText(out.toString())
+        EvalSets.output("FERB_EVAL_TIMES_OUT")!!.writeText(out.toString())
     }
 
     private fun format(r: DateGate.Read): String = when (r) {

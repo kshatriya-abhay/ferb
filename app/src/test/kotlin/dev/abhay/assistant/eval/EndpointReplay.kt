@@ -25,7 +25,7 @@ class EndpointReplay {
     @Test
     fun clips() {
         assumeTrue("FERB_EVAL=1", System.getenv("FERB_EVAL") == "1")
-        val dir = File(System.getenv("FERB_EVAL_CLIPS") ?: "../build/voice/clips")
+        val dir = EvalSets.input("FERB_EVAL_CLIPS") ?: java.io.File(EvalSets.repo, "build/voice/clips")
         val clips = dir.listFiles { f -> f.name.endsWith(".wav") }?.sorted().orEmpty()
         assumeTrue("clips in $dir", clips.isNotEmpty())
         val early = mutableListOf<String>()

@@ -19,6 +19,24 @@ object EvalSets {
     val dir = File("../tool-check")
     fun file(name: String) = File(dir, name)
 
+    /** The repository's root: tests run in app/, so a path given on the command line is read from here. */
+    val repo: File = File("..").canonicalFile
+
+    /**
+     * The file an eval reads, from env var [name] (else [default]): a relative path from the repo's
+     * root, as typed at the command line; one that isn't there fails, naming it (2026-12-29: a path
+     * read from app/ wasn't found, and a stale report was read instead).
+     */
+    fun input(name: String, default: String? = null): File? {
+        val path = System.getenv(name) ?: default ?: return null
+        val file = File(path).let { if (it.isAbsolute) it else File(repo, path) }
+        require(file.exists()) { "$name: no ${file.path}" }
+        return file
+    }
+
+    /** Where an eval writes, from env var [name]: a relative path from the repo's root. */
+    fun output(name: String): File? = System.getenv(name)?.let { File(it).let { f -> if (f.isAbsolute) f else File(repo, it) } }
+
     /** For an eval: [name] may be scored and printed only if it's open. */
     fun requireOpen(name: String) = require(name in OPEN) { "$name isn't an open set (EvalSets): closed sets are never scored line by line" }
 }

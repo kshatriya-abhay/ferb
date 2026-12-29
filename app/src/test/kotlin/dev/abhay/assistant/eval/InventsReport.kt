@@ -13,7 +13,7 @@ class InventsReport {
         assumeTrue("FERB_EVAL=1", System.getenv("FERB_EVAL") == "1")
         val path = System.getenv("FERB_EVAL_INVENTS")
         assumeTrue("FERB_EVAL_INVENTS", path != null)
-        val pairs = File(path!!).readLines().filter { '\t' in it }.map { it.substringBefore('\t') to it.substringAfter('\t') }
+        val pairs = EvalSets.input("FERB_EVAL_INVENTS")!!.readLines().filter { '\t' in it }.map { it.substringBefore('\t') to it.substringAfter('\t') }
         val flagged = pairs.filter { (said, command) -> SaidNumbers.invents(command, said) }
         println("INVENTS ${flagged.size} of ${pairs.size}")
         flagged.forEach { println("INVENTS  ${it.first}  ->  ${it.second}") }

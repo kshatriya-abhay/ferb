@@ -102,7 +102,7 @@ class DateTimeEval {
     @Test
     fun score() {
         assumeTrue("FERB_EVAL=1 to run the date and time eval", System.getenv("FERB_EVAL") == "1")
-        val source = File(System.getenv("FERB_EVAL_NEEDLE") ?: File(repo, "build/datetime/needle-typed.jsonl").path)
+        val source = EvalSets.input("FERB_EVAL_NEEDLE", "build/datetime/needle-typed.jsonl")!!
         val name = source.nameWithoutExtension.removePrefix("needle-")
         val lines = lines()
         val answers = answers(source)
